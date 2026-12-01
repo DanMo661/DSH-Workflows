@@ -1,0 +1,93 @@
+<div align="center">
+
+<img src="icon.svg" width="88" height="88" alt="DSH-Workflows" />
+
+# DSH-Workflows
+
+**ZCode-style workflows for DeepSeek Harness**
+
+Saved workflow files · rerun with arguments · managed from one page
+
+[![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.0-4D6BFE)](package.json)
+
+[简体中文](README.md) · **English**
+
+</div>
+
+## At a glance
+
+| | Feature | In one line |
+| --- | --- | --- |
+| 📝 | [Create](#create-a-workflow) | State the need in one sentence; the Agent writes the script and test-runs it |
+| ▶️ | [Run](#run) | `/workflow name key=value`; progress lives in the conversation, the result is reported when done |
+| 🗂️ | [Workflows page](#workflows-page) | List, arguments, run history and delete, right inside the Automations page |
+| 📁 | [Project and global](#workflow-files) | Keep project ones with the repo, put the everyday ones in the global folder |
+
+## Create a workflow
+
+Type `/workflow <what you need>` in a conversation. The Agent writes the workflow as a file under the current project's `.dsh/workflows/`, test-runs it on a small sample, then tells you its name and what each argument means.
+
+Run a saved one again with `/workflow <name> key=value`. Bare `/workflow` lists them all; `/workflow delete <name>` removes one.
+
+## Run
+
+A run belongs to the session it was started in. The conversation shows the official run node with every phase and every subagent as they progress; when the run ends the result goes back to the conversation and the model reports it.
+
+## Workflows page
+
+The Automations page gets a **Workflows** tab right next to its title. Inside the tab, the list for the current project plus the global folder is on the left; the details are on the right: description, argument table, the read-only script and the run history.
+
+Press **Run**, fill in the arguments, and the workflow starts in a new session for that project; the page takes you there. A project workflow can be **promoted to global** so it works in every project.
+
+## Workflow files
+
+One workflow per file, shaped like ZCode's: a header that declares the description and the arguments, then the script.
+
+```js
+/* dsh-workflow
+description: Review the given files and report only, never edit
+args:
+  focus:
+    type: string
+    required: true
+    description: What to look for
+*/
+phase('Review')
+const report = await agent(`Review only this concern: ${args.focus}. List the findings and do not edit any file.`, { label: 'reviewer' })
+return { report }
+```
+
+- Locations: project `<project>/.dsh/workflows/`, global `~/.dsh/workflows/`. When both exist, the project one wins.
+- The script can use `agent`, `parallel`, `pipeline`, `phase`, `log` and `args`, exactly like DSH's built-in workflow tool.
+- Argument types: `string`, `number`, `boolean`, `json`, with optional `required` and `default`.
+
+## Install
+
+**Ask the Agent in a DSH session** (easiest):
+
+```
+Use plugin_manager's install_bundle to install https://github.com/DanMo661/DSH-Workflows
+```
+
+**GUI**: Plugin manager → Add plugin, paste the repository URL.
+
+**Command line**:
+
+```bash
+dsh plugin --profile desktop add github:DanMo661/DSH-Workflows
+```
+
+Then **restart DSH** and reload the page.
+
+## Compatibility and limits
+
+- Built and tested on DeepSeek Harness 0.2.2-rc.5 (Desktop, Windows).
+- Scripts run on your machine. Run only workflows you trust, and read a project's workflow files before running them.
+- Creating a workflow needs the Agent to have write access; in read-only mode it cannot write the file.
+- Runs consume model quota: every subagent is billed on its own, plus one reporting turn at the end.
+- No resume after failure, no amend-and-rerun, no scheduling.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The interaction design follows Zhipu's [ZCode](https://github.com/zai-org/ZCode); none of its code is included.

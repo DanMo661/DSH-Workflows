@@ -1,6 +1,93 @@
+<div align="center">
+
+<img src="icon.svg" width="88" height="88" alt="DSH-Workflows" />
+
 # DSH-Workflows
 
-给 DeepSeek Harness（DSH）加上 ZCode 那样的工作流：把编排脚本存成文件，带参数重跑，在一个页面里管理。
+**给 DeepSeek Harness 加上 ZCode 那样的工作流**
 
-> 开发中。接口约定见 [docs/CONTRACT.md](docs/CONTRACT.md)。
+存成文件的工作流 · 带参数重跑 · 一个页面全管
 
+[![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.0-4D6BFE)](package.json)
+
+**简体中文** · [English](README.en.md)
+
+</div>
+
+## 一览
+
+| | 功能 | 一句话 |
+| --- | --- | --- |
+| 📝 | [新建](#新建工作流) | 一句话说出需求，Agent 写好脚本并试跑 |
+| ▶️ | [运行](#运行) | `/workflow 名字 参数=值`，进度在会话里，跑完自动汇报 |
+| 🗂️ | [工作流页](#工作流页) | 列表、参数、运行历史、删除，就在自动化任务那一页里 |
+| 📁 | [项目级和全局](#工作流文件) | 项目里的跟着仓库走，常用的放全局 |
+
+## 新建工作流
+
+在对话里输入 `/workflow <需求>`。Agent 会把工作流写成一个文件，存进当前项目的 `.dsh/workflows/`，用小样本跑通，再告诉你名字和每个参数的含义。
+
+已经存过的，`/workflow <名字> 参数=值` 就能再跑。`/workflow` 不带参数列出全部，`/workflow delete <名字>` 删除。
+
+## 运行
+
+在哪个会话里启动，运行就挂在哪个会话。时间线上是官方的运行节点，每个阶段、每个子智能体的进度都在上面；跑完后结果回到对话里，由模型汇报。
+
+## 工作流页
+
+「自动化任务」页的标题旁边多了一个「工作流」标签。点进去，左边是当前项目加全局的列表，右边是详情：说明、参数表、只读的脚本、运行历史。
+
+点「运行」填参数，会在该项目的新会话里跑，启动后直接跳过去。项目级的工作流可以「提升为全局」，换个项目也能用。
+
+## 工作流文件
+
+一个工作流一个文件，照 ZCode 的写法：头部声明说明和参数，后面是脚本。
+
+```js
+/* dsh-workflow
+description: 审查指定的文件，只报告不修改
+args:
+  focus:
+    type: string
+    required: true
+    description: 审查重点
+*/
+phase('审查')
+const report = await agent(`只审查这个问题：${args.focus}，列出发现，不要改文件`, { label: 'reviewer' })
+return { report }
+```
+
+- 存放位置：项目级 `<项目>/.dsh/workflows/`，全局 `~/.dsh/workflows/`。同名时项目级优先。
+- 脚本能用的只有 `agent`、`parallel`、`pipeline`、`phase`、`log`、`args`，和 DSH 自带的工作流工具一样。
+- 参数类型：`string`、`number`、`boolean`、`json`，可以设必填和默认值。
+
+## 安装
+
+**让 DSH 会话里的 Agent 装**（最省事）：
+
+```
+请用 plugin_manager 的 install_bundle 安装 https://github.com/DanMo661/DSH-Workflows
+```
+
+**图形界面**：插件管理 → 添加插件，粘贴仓库地址。
+
+**命令行**：
+
+```bash
+dsh plugin --profile desktop add github:DanMo661/DSH-Workflows
+```
+
+装完**重启 DSH**，再刷新页面。
+
+## 兼容性与限制
+
+- 在 DeepSeek Harness 0.2.2-rc.5（Desktop，Windows）上开发并实测。
+- 脚本在本机执行。只运行你信得过的，项目里别人的工作流文件，不看别跑。
+- 新建需要 Agent 有写文件的权限，仅可查看模式下写不了。
+- 运行消耗模型额度：每个子智能体各算各的，跑完还有一轮汇报。
+- 不支持失败后续跑、修订重跑、定时触发。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。交互设计参照智谱的 [ZCode](https://github.com/zai-org/ZCode)，没有复制它的代码。

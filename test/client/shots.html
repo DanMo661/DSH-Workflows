@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DSH-Workflows · mock screenshots</title>
+<!-- Offline stage for test/client/shots.cjs: the real client.js in a plain page, with the Host
+     routes mocked (window.__SHOT_*), the DSH theme tokens approximated by tokens.css, and no
+     Harness around it. It renders the plugin; it does not verify the installed plugin. -->
+<link rel="stylesheet" href="tokens.css">
+<!-- Stand-in for the Tasks page's module CSS, so the integrated tab is captured on a lifelike page. -->
+<link rel="stylesheet" href="tasks-standin.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--dsw-alias-bg-base); }
+  #app { width: 100vw; height: 100vh; }
+</style>
+<div id="app"></div>
+<script src="../vendor/node_modules/react/umd/react.production.min.js"></script>
+<script src="../vendor/node_modules/react-dom/umd/react-dom.production.min.js"></script>
+<script src="shots-page.js"></script>

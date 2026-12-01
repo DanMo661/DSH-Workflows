@@ -1,0 +1,29 @@
+/* Stand-in for the Tasks page's own module stylesheet, screenshots only (test/client/shots.cjs).
+   The real page carries hashed class names; these rules copy the geometry of
+   dsh-client-ui-schedule/src/client/TaskManagerPage.module.css for the replica that
+   fixtures.cjs builds, so the integrated screenshots read like the real page. Nothing ships. */
+.olCj9W_page { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family); font-size: 14px; line-height: 1.6; }
+.olCj9W_listPane { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.olCj9W_pageScroll { flex: 1; min-height: 0; overflow: auto; }
+.olCj9W_pageContent { box-sizing: border-box; max-width: 960px; margin: 0 auto; padding: 0 clamp(24px, 4vw, 48px) 48px; }
+.olCj9W_pageHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; margin-bottom: 24px; }
+.olCj9W_pageHeading h1 { flex: 0 0 auto; min-width: 0; max-width: 100%; margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; }
+.olCj9W_creationActions { display: flex; flex: none; align-items: center; gap: 16px; white-space: nowrap; }
+.olCj9W_createGroup { display: inline-flex; align-items: stretch; }
+.olCj9W_headerAction { height: 32px; padding: 0 12px; border: 0; border-radius: 16px; font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; }
+.olCj9W_createPrimary { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.olCj9W_createMore { width: 32px; border: 0; border-radius: 0 var(--dsw-radius-lg) var(--dsw-radius-lg) 0; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); border-left: 0.5px solid var(--dsw-alias-bg-mask-2); cursor: pointer; }
+.olCj9W_filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.olCj9W_filterTabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.olCj9W_filterTab { display: inline-flex; flex: none; align-items: center; height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 14px; line-height: 22px; cursor: pointer; }
+.olCj9W_filterTabActive { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.olCj9W_searchTools { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.olCj9W_searchField { box-sizing: border-box; display: flex; flex: 1; align-items: center; height: 36px; padding: 0 10px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 12px; color: var(--dsw-alias-label-tertiary); }
+.olCj9W_searchField input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; }
+.olCj9W_list { display: block; }
+.olCj9W_listRows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.olCj9W_row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.olCj9W_rowGlyph { flex: none; width: 16px; height: 20px; margin-top: 2px; color: var(--dsw-alias-label-tertiary); }
+.olCj9W_rowContent { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.olCj9W_rowTitle { font-weight: 500; line-height: 23px; }
+.olCj9W_rowSummary { display: block; margin-top: 2px; color: var(--dsw-alias-label-tertiary); font-size: 13px; line-height: 21px; }

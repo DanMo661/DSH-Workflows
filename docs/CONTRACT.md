@@ -15,7 +15,7 @@
 
 ## 2. 工作流文件
 
-- 文件名 `<名字>.dwf.js`。名字规则 `[a-z0-9][a-z0-9-]{0,63}`。
+- 文件名 `<名字>.dwf.js`。名字规则 `[a-z0-9][a-z0-9-]{0,63}`，另外拒掉 Windows 的保留设备名（`con`、`nul`、`aux`、`com1` 这类）。磁盘上的文件名必须全是小写，大小写对不上的不认。
 - 存放位置，同名时**项目级优先**：
   - 项目级：`<项目根>/.dsh/workflows/`。项目根是最近的含 `.git` 的祖先目录，没有就用会话的 cwd。和 DSH 找 skill 的规则一致。
   - 全局：`<DSH_HOME>/workflows/`。`DSH_HOME` 缺省是 `~/.dsh`。
@@ -60,8 +60,9 @@ return { summary: report }
 | `list` | 同上 |
 | `run <名字> [参数=值 …]` | 在当前会话运行已保存的工作流 |
 | `<名字> [参数=值 …]` | 第一个 token 是已保存的名字，且其余 token 都能解析成合法参数时，等于 `run` |
-| `delete <名字>` | 删除。项目级优先，只有全局有就删全局。删的是文件，返回被删路径 |
-| `save <名字>` | 把本会话里最近一次成功的 `workflow` 工具调用存成 `<名字>`。做不到就返回 error 说明原因，见 3.3 |
+| `<像名字的词> [参数=值 …]` | 第一个 token 像名字、其余都像参数，但没有这个工作流：返回 error，说没找到，并提示怎么新建。**不**当成新建，免得打错一个字母就起一轮写工作流 |
+| `delete <名字>` | 删除。项目级优先，只有全局有就删全局。删的是文件，返回被删路径。后面跟多余的文字返回用法错误 |
+| `save <名字> [--force]` | 把本会话里最近一次成功的 `workflow` 工具调用存成 `<名字>`。已存在同名时拒绝，除非带 `--force`。做不到就返回 error 说明原因，见 3.3。后面跟多余的文字返回用法错误 |
 | 其他任何文本 | **新建流程**，见 3.2 |
 
 ### 3.1 参数解析
@@ -102,6 +103,8 @@ return { summary: report }
 1. 能从会话日志读到本会话最近一次 `workflow` 工具调用的 `arguments`（含 `script`、`meta`、`args`），且对应运行是成功结束的，就把它写成文件。头部的 `args` 声明从调用时的 `args` 示例值推断类型。
 2. 读不到就返回 error，text 说明「没能从会话记录里取到脚本，请让 Agent 直接写文件」。
 
+存到项目目录。已存在同名时拒绝，除非命令里带 `--force`，拒绝时的提示要说清怎么覆盖。从调用时的示例值推断出的参数声明一律 `required: true`。存完再解析一遍校验，存出来是坏的按 error 返回，不能报成功。渲染头部时，值里含换行或控制字符的必须加引号。
+
 这一条能不能做到没有验证过，见第 8 节。做不到不影响其余功能。
 
 ### 3.4 运行
@@ -123,18 +126,20 @@ const batch = await ctx.tools.execute({
 
 - **后台模式**：工具立即返回 `{ jobId, runId }`，运行作为后台 job 出现在会话里，结算时由 DSH 原生机制唤醒模型汇报结果。
 - **不要传 `log`**。传了会把会话日志写坏，实跑确认过。
+- **后台运行被禁用时**（DSH 设置里关了 `enableRunInBackground`）：工具会前台跑完再返回。这时照常记一条 `completed`，命令卡片直接显示结果，不要报成启动失败。
 - 命令立即返回 `{ kind: 'success', text: '已启动工作流 <名字>，进度看会话里的运行节点，跑完会在这里汇报。' }`。
-- 每次运行写一条运行记录，见第 5 节。
+- 每次运行写一条运行记录，见第 5 节。启动就失败的也记一条 `failed`。
+- 经 HTTP 路由启动时不用请求的 signal，后台运行要活过这次响应；命令里用 `invocation.signal`。
 
 ## 4. HTTP 路由
 
 全部挂在 `/api/dsh-workflows` 下，用 `ctx.connection.fetch.register`。方法只用 `GET` 和 `POST`。请求和响应都是 JSON。
 
-出错时返回 4xx 或 500，响应体是 `{ "error": { "code": "<机器可读>", "message": "<给人看的>" } }`。`code` 至少包括：`invalid_name`、`not_found`、`invalid_args`、`invalid_workflow`、`exists`、`forbidden_path`、`internal`。
+出错时返回 4xx 或 500，响应体是 `{ "error": { "code": "<机器可读>", "message": "<给人看的>" } }`。`code` 至少包括：`invalid_name`、`not_found`、`invalid_args`、`invalid_workflow`、`exists`、`forbidden_path`、`internal`。另外会有 `bad_request`（400，请求体或查询参数不合法）和 `unavailable`（503，依赖的服务不在）。状态码：`invalid_args` 是 400，`invalid_workflow` 是 422。
 
 安全：
 
-- `cwd` 必须是绝对路径。
+- `cwd` 必须是绝对路径，而且指向一个已经存在的目录。DSH 建会话时会在 `cwd` 上 `mkdir -p`，放任不存在的路径等于让接口在任意位置建目录。
 - 所有文件路径都必须落在两个工作流目录之内，解析后核对，挡住 `..` 和符号链接逃逸。
 - 名字先过正则再拼路径。
 
@@ -144,9 +149,9 @@ const batch = await ctx.tools.execute({
 | `GET /api/dsh-workflows/list` | 查询串 `cwd` | `{ projectRoot, globalRoot, items: WorkflowInfo[] }` |
 | `GET /api/dsh-workflows/get` | 查询串 `cwd`、`name`、`scope` | `WorkflowInfo & { script }` |
 | `GET /api/dsh-workflows/runs` | 查询串 `name`（可选）、`limit`（默认 50，最大 200） | `{ items: RunRecord[] }`，新的在前 |
-| `POST /api/dsh-workflows/run` | `{ cwd, name, args }` | `{ ok, runId, jobId, sessionId }` |
+| `POST /api/dsh-workflows/run` | `{ cwd, name, args, scope? }` | `{ ok, runId, jobId, sessionId }` |
 | `POST /api/dsh-workflows/create` | `{ cwd, brief }` | `{ ok, sessionId }` |
-| `POST /api/dsh-workflows/delete` | `{ cwd, name }` | `{ ok, path }` |
+| `POST /api/dsh-workflows/delete` | `{ cwd, name, scope? }` | `{ ok, path, scope }` |
 | `POST /api/dsh-workflows/promote` | `{ cwd, name }` | `{ ok, path }` |
 
 形状：
@@ -164,6 +169,7 @@ type WorkflowInfo = {
   updatedAt: string        // ISO 8601
   valid: boolean
   error?: string           // valid 为 false 时的原因
+  warnings: string[]       // 头部里被忽略的未知键之类的提醒，正常时为空数组
   shadowed: boolean        // 全局的某个被同名项目级盖住时为 true
 }
 
@@ -179,15 +185,17 @@ type RunRecord = {
   startedAt: string
   endedAt?: string
   status: 'running' | 'completed' | 'failed' | 'cancelled'
-  summary?: string         // 结果或错误的开头，最多 2000 字符
+  summary?: string         // 只有失败的运行有：错误的开头，最多 2000 字符。成功的运行留空
 }
 ```
 
 各路由的行为：
 
-- `list`：`cwd` 所属项目根下的 `.dsh/workflows/*.dwf.js` 加全局目录。按名字排序，项目级排在全局前面。
+- `list`：`cwd` 所属项目根下的 `.dsh/workflows/*.dwf.js` 加全局目录。按名字排序，项目级排在全局前面。出参只有 `projectRoot`、`globalRoot`、`items`，不带多余字段。
+- 请求体缺 `name` 返回 `bad_request`。
 - `get`：带 `script` 原文。`scope` 省略时按「项目级优先」解析。
 - `run`：在 `cwd` 的**新会话**里运行，照 ZCode「在项目的新会话里运行」。
+  建会话之前先把脚本编译一遍（`new vm.Script('(async () => {\n' + script + '\n})()')`，和引擎自己的检查一致），编译不过直接返回 `invalid_workflow`，不留空会话。运行启动成功之后才往新会话里放那条上下文消息。建了会话又失败时，错误信息里带上会话 id。
   1. `ctx.get('sessionController').create({ cwd })` 建会话，返回的 `sessionId` 可能和请求的不同，以返回为准。
   2. `resolveAgent(sessionId)` 拿 agent。
   3. `ctx.get('workspaceRegistry')` 存在时 `resolveByPath(cwd)` 然后 `attachSession(sessionId)`，失败只记日志。
@@ -196,22 +204,28 @@ type RunRecord = {
   6. 调 3.4 的运行逻辑。
 - `create`：同样建新会话，然后 `agent.followup(新建流程的消息)`，返回 `sessionId`，界面负责跳过去。
 - `delete`：项目级优先；只有全局有就删全局；都没有返回 `not_found`。
+- **可选的 `scope`**：`run` 和 `delete` 接受 `scope: 'project' | 'global'`。传了就只在那一个范围里找，找不到返回 `not_found`。这是给被同名项目级盖住的全局工作流（`shadowed: true`）用的：列表里能看到它，也要能单独运行和删除。不传就按「项目级优先」解析。`scope` 的值不是这两个之一返回 `bad_request`。`promote` 不接受 `scope`。
 - `promote`：把项目级的工作流复制到全局目录。全局已有同名返回 `exists`。
 
 ## 5. 运行记录
 
 - 存在 `<DSH_HOME>/dsh-workflows/runs.json`，一个数组，原子写，最多留 200 条。
 - 启动时写 `running`；监听引擎事件 `workflow/end`，按 `info.id === runId` 对上，更新 `status`、`endedAt`。`stopReason` 的映射：`completed` 对 `completed`，`cancelled` 对 `cancelled`，`error` 对 `failed`。
-- `summary` 能拿到就存，拿不到留空。
-- 插件重启后仍在 `running` 的记录，标成 `failed`，`summary` 写「插件重载，运行已中断」。
+- 失败的运行把错误文本存进 `summary`。成功的运行 `summary` 留空：结果值由后台 job 一次性交给模型，插件去读的话模型就拿不到了，所以不读。
+- 插件重启后仍在 `running` 的记录这样处理：每条记录带 `owner: { pid }`。`pid` 是本进程的不动（插件热重载后运行还在跑，等它的 `workflow/end` 来结算）；是别的进程、且那个进程还活着（`process.kill(pid, 0)` 不抛错）的也不动；其余标成 `failed`，`summary` 写「运行已中断」。两个 Host 共用一个 `DSH_HOME` 时会互相覆盖这个文件，是已知限制。
+- 写文件失败不能丢：Windows 上 rename 偶发 `EPERM`、`EBUSY`。失败时记下还有没保存的改动，带延迟重试，下次写入或卸载时再试。
+- `runs.json` 读不出来时不要直接覆盖：先把它改名成 `runs.json.corrupt` 留底，再从空列表开始。
 
 ## 6. 界面
 
 挂载方式，出处见交接文档 2.5：
 
-- `main` 槽，key `workflows`。
-- `sidebar.panellist`，id `workflows`，`order: 11`（自动化任务是 10，我们紧跟在它后面），label「工作流」/ "Workflows"。图标自绘。
-- 多语言 `ctx.locale.register('dsh-workflows', { zh, en })`，`zh`、`en` 都必须有，文案放 `locale/zh.json`、`locale/en.json`。
+- **和「自动化任务」合成一页**：官方的标题「自动化任务」原样保留，在它右边紧挨着加一个「工作流」标签，样式像一个页签。点「工作流」切到我们的内容；这时标题变淡、可以点，点了回到原页面。不改标题的文字，不加别的。
+- DSH 没有给这一页留扩展点，所以用界面集成的方式做，并且保留退路：
+  - **集成模式**：`main` 槽仍然注册 key `workflows` 的独立页面组件，但侧栏**不**加单独入口。另有一个常驻的「集成器」：自动化任务面板（`main` 的 key 是 `schedules`）激活时，在它的标题右边挂一个「工作流」标签，标题本身不动。切到「工作流」时隐藏原页面的内容区，把我们的页面主体渲染进同一个位置，右上角的「新建」换成我们的。面板仍然是自动化任务那个，所以侧栏的高亮不变。
+  - **退路**：面板激活后一小段时间内找不到页头（DSH 改了页面结构），就什么都不动，改为注册侧栏入口「工作流」，独立页面照常可用。
+  - 页头怎么定位要从官方源码里推（`…\dsh-client-ui-schedule\src\client\` 下的页面组件），不要靠猜。所有对官方页面的改动都必须可撤销，面板切走时清理干净。
+- 多语言：界面文案的**唯一来源**是 `client.js` 里的一份字典（`zh`、`en` 两个对象），`apply` 里 `ctx.locale.register('dsh-workflows', DICTS)`，组件只用 `t('key')`。原因：浏览器里的 `client.js` 只能 require 平台模块表里的模块，读不到 `locale/*.json`；官方包和 dsh-zui 也都是把字典内联在客户端代码里。`locale/zh.json`、`locale/en.json` 只放 `meta.title`、`meta.description`，那是 Host 侧给插件管理页读的。测试里要有一条守卫：`zh`、`en` 的 key 一一对应，代码里用到的 key 都存在。
 - 颜色只用 `--dsw-alias-*`。不 require `@deepseek-ai/dsh-client-ui-primitives`。
 - 数据全部走第 4 节的路由。没有推送，用轮询。
 
@@ -236,7 +250,7 @@ type RunRecord = {
 
 - 两侧都**不要**跑 `git commit` / `git add`，lead 统一整合提交。只读的 `git status`、`git diff` 可以。
 - 需要改约定里的任何一条，发消息给 lead。
-- 测试文件命名 `*.test.js` 或 `*.test.cjs`，放在各自的目录下，由 `test/run.cjs` 统一跑。客户端测试自己搭环境，react 等测试专用依赖放 `test/vendor/`（已 gitignore），参考 `D:\Work_Project\dsh-status-capsules\test\harness.js` 的做法，那个仓库只读。
+- 测试文件命名 `*.test.js` 或 `*.test.cjs`，放在各自的目录下，由 `test/run.cjs` 统一跑。客户端测试自己搭环境，react 等测试专用依赖放 `test/vendor/`（已 gitignore），做法参考同作者的 DSH-Zui 仓库的 `test/harness.js`。
 
 ## 8. 要在隔离实例里先验证的事
 

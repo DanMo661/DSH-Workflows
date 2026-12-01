@@ -1,0 +1,178 @@
+# DSH-Workflows · Host 侧说明与验证记录
+
+> 对应 `docs/CONTRACT.md` v0.1 第 2、3、4、5、8 节。实现：`index.js`、`lib/**`；测试：`test/host/**`。
+> 验证用的隔离环境、启动脚本、探针源码都在 `%TEMP%\dsh-wf-host-dev\`，没有进仓库。
+> 文中时间是日本时间（UTC+9）。DSH 版本 0.2.2-rc.5，Electron 44.7.0 / Node 24.21.0。
+
+## 1. 文件与职责
+
+| 文件 | 职责 |
+|---|---|
+| `index.js` | 入口。`inject = ['commands', 'tools']`；注册 `/workflow`、监听 `workflow/end`、加载运行记录并修正遗留的 `running`；用 `ctx.inject(['connection'], …)` 在 connection 就绪后挂路由；卸载时把没写完的记录落盘 |
+| `lib/header.js` | `.dwf.js` 头部解析与校验（带大小和行长上限）、`meta` 组装、`save` 用的头部渲染 |
+| `lib/args.js` | 参数转换与校验：命令行的 `key=value` 字符串、路由的 JSON 对象，两条入口共用一套规则 |
+| `lib/grammar.js` | `/workflow` 的命令语法（分词、`list / run / delete / save [--force]`、裸名字、其余为新建） |
+| `lib/names.js` | 名字规则 `[a-z0-9][a-z0-9-]{0,63}` 加 Windows 保留设备名 |
+| `lib/store.js` | 两个目录、项目根定位、list / get / save / delete / promote、路径安全（`..`、符号链接、大小写）、原子写 |
+| `lib/runs.js` | 运行记录：`runs.json` 读写、上限 200、状态映射、按 `owner.pid` 的重载修正、写失败重试、坏文件留底 |
+| `lib/runner.js` | 调 `ctx.tools.execute`（后台、不传 `log`）启动运行、写记录、对 `workflow/end` 结算 |
+| `lib/savelog.js` | 从会话日志找最近一次成功的 `workflow` 工具调用（`save <名字>`） |
+| `lib/sessions.js` | 用 `sessionController.create({ cwd })` 建会话、加入工作区、命名；会话 cwd 的取法 |
+| `lib/messages.js` | 交给 Agent 的消息：用户消息的构造、运行上下文消息、新建流程模板 |
+| `lib/locale.js` | Host 侧语言判定 |
+| `lib/i18n.js` | 给用户看的全部文字，中英两套 |
+| `lib/errors.js` | `DwfError(code, message)` 与错误码到 HTTP 状态的映射 |
+| `lib/routes.js` | `/api/dsh-workflows` 八条路由（`run` 先编译脚本再建会话） |
+| `lib/command.js` | `/workflow` handler（任何异常都转成 error 卡片；`save` 的覆盖保护） |
+
+测试：`test/host/{args,grammar,header,i18n,plugin,runs,savelog,store,services}.test.js`，94 条，全部只依赖 `node:test`、`node:assert` 和临时目录（用完即删），不起任何 DSH 进程。
+跑法有两种：全套 `node test/run.cjs`（lead 已改成串行、每进程堆上限 1 GiB，会连界面侧的一起跑）；只跑本侧的是
+`node --test --test-concurrency=1 --max-old-space-size=1024 --test-timeout=60000 test/host/args.test.js … `（九个文件逐个列出）。
+2026-12-02 00:52 本机结果：`test/host` 94 / 94 通过，独立跑退出码 0，没有跳过的。`test/client` 是界面侧的测试，不在本侧范围；本记录没有用全套的结果下结论。
+
+## 2. 第 8 节七条的验证结论
+
+隔离做法照交接文档 2.3：`DSH_HOME`、`DSH_AGENTS_HOME`、`TEMP`、`TMP` 都指到 `%TEMP%\dsh-wf-host-dev\` 下；`DSH_PERMISSION_MODE=danger-full-access`；`DSH_TELEMETRY_DISABLED=1`；清掉继承的 `DSH_PROFILE` 等变量；web 模板加 `--no-open --port 0`。启动脚本 `run-probe.ps1`、`dsh-cli.ps1` 是从上一轮 `dsh-wf-spike\` 复制的，只改了目录名和第 7 节的几条保险。
+真实 `~/.dsh` 全程没有被写过（事后核对：真实 home 下没有 `workflows\`、`dsh-workflows\`，隔离实例里 `profileContext.home` 指向隔离目录）。
+
+探针：`%TEMP%\dsh-wf-host-dev\probe-plugin\`，以 `link:` 装进隔离 profile，和真实 bundle（`link:` 到仓库目录）并存。探针在 `loader.await()` 之后驱动真实插件，写 JSON 日志后 `ctx.appExit(0)`。
+
+### 2.1 bundle 在 web 模板的 profile 里能激活 —— 通过
+
+- 步骤：`dsh plugin --profile wfhostweb add <仓库目录>`（pnpm `link:`，自动登记进 `dsh.profile.bundles`）；用 `--patch` 覆盖层给探针传配置后启动。
+- 结果：web 模板（`wfhostweb`）和只有 base 的 profile（`wfhost`）都激活，启动日志里没有关于 `dsh-workflows` 的警告或报错；命令可用，路由可用。
+- 附带结论：
+  - 在 `apply()` 里直接 `ctx.get('connection')` 拿到的是 `undefined`——connection 比本插件晚激活。改成 `ctx.inject(['connection'], (web) => registerRoutes(web, …))` 之后路由正常。没有 connection 的 profile（base、headless）里回调不执行，命令照常。
+  - base 组合里 Agent 不绑 preset 也能跑 `workflow` 工具（引擎挂在宿主层）；web 组合里只有 `standard`、`cordis` 预设有，`minimal` 没有。见 2.5。
+
+### 2.2 `/workflow` 注册成功，`commands.list()` 里能看到 —— 通过
+
+- 驱动里对一个绑了 `standard` 预设的 Agent 调 `ctx.commands.list(agent)`，返回 `{ name: 'workflow', description: '运行已保存的工作流，或用一句需求新建', input: { hint: '<名字|需求> [参数=值 …]' } }`。
+- `recordInput` 没有设置，用默认值 `true`；会话日志里有 `command/run`、`command/done` 成对出现，数目和命令调用次数一致。
+- 没验的：`/` 菜单里的实际渲染（需要有界面的 Desktop，交接文档 2.6 第 9 条）。
+
+### 2.3 handler 里 `ctx.tools.execute` 后台模式运行成功，会话日志有 `tool-workflow/*` 和 `job/*`，之后 resume 不报错 —— 通过
+
+- 驱动用 `ctx.commands.execute(agent, '/workflow echo x=hello n=3', [], signal)` 模拟界面。handler 14–22 毫秒返回 `{ kind: 'success', text: '已启动工作流 echo，…' }`。
+- 该会话的事件类型：`command/run`、`tool-workflow/run-start`、`job/registered`、`command/done`、`tool-workflow/run-end`、`job/settled`（各 1，另有命令本身的生命周期事件）。没有 `tool/call`、`tool/result`——不传 `log` 时执行器不写根调用事件，这正是交接文档说的"走完整工具管线但不写坏日志"。
+- 之后 `ctx.agents.resume()` 成功，状态 `idle`。
+- 启动失败的两条路也验过：Agent 预设没有 `workflow` 工具（`minimal`）时直接返回「当前会话的 Agent 模式没有 workflow 工具，请换到 standard 或 cordis 模式再运行。」，不调用工具。
+- 后台运行被禁用（工具改成前台跑完再返回）的情形只有单元测试：命令返回「工作流 x 已跑完…结果：…」，记录是 `completed`。隔离实例里没法关掉这个设置来实跑。
+
+### 2.4 引擎事件 `workflow/end` 在根上的插件里收得到，能对上 `runId` —— 通过
+
+- 本插件在根上 `ctx.on('workflow/end', …)`。命令启动后 `runs.json` 里立刻有一条 `running`，带引擎的 `runId`、`jobId`；运行结束后同一条变成 `status: "completed"`，`endedAt` 写入。三次运行（命令一次、HTTP `run` 两次）都对上。
+- `workflow/end` 的第二个参数是 `{ stopReason, error?, agentsStarted }`，没有结果值。`summary` 只在 `stopReason` 不是 `completed` 时存 `error` 文本；`completed` 的留空（见第 5 节"已知限制"）。
+- 结算先于记录到达的情况（理论上不会，做了兜底）：先缓存在内存里（最多 32 条，模型自己发起的运行也会发这个事件），记录写入时立刻套用，单元测试覆盖。
+
+### 2.5 `sessionController.create({ cwd })` 从命令 handler 和路由里都能调通，拿到的 agent 能跑 `tools.execute` —— 路由通过；命令 handler 不建会话（按约定）
+
+- 路由：`POST /api/dsh-workflows/run` 经真实 HTTP 到达本插件，插件内 `sessionController.create({ cwd })` → `resolveAgent(sessionId)` → `workspaceRegistry.resolveByPath(cwd)?.attachSession` → `sessionTitle.rename(agent.session, '工作流：<名字>')` → `tools.execute` 后台启动 → 启动成功后 `agent.inject(上下文消息)`。驱动事后核对：新会话 `composedPreset` 是 `standard`，标题是「工作流：greet」，`nextStep` 收件箱里有一条注入的上下文消息、Agent 状态仍是 `idle`（没有唤醒）；会话事件的顺序是 `tool-workflow/run-start`、`job/registered`、`agent/inbox/spliced`，证实注入发生在启动之后；运行记录的 `sessionId` 是新会话的 id。
+- 12-02 00:52 那次隔离运行（pid 20104）验了评审提的两条：
+  - 脚本编译不过（头部合法、正文少了半个括号）的 `typo.dwf.js`，`POST /run` → `422 invalid_workflow`，message「工作流「typo」的脚本编译不过：SyntaxError: Unexpected token ')'」；运行前后 `sessionController.list()` 都是 20 个会话，没有留下空会话。
+  - `cwd` 是不存在的路径 → `400 bad_request`「cwd 必须是已经存在的目录：…」，那个目录没有被建出来。
+- 命令 handler 按约定不建会话：`/workflow <需求>` 用 `agent.followup` 交给当前会话，`/workflow <名字>` 在当前会话跑。它的调用栈和路由一样是普通插件 fiber（没有 Remote 调用上下文），研究探针在同样的调用栈里直接调通过 `sessionController.create`，拿到的 agent 能跑 `tools.execute`。
+- `attachSession` 只在隔离环境走到"工作区不存在"的分支（`resolveByPath` 返回 `undefined`）；有已注册工作区时的实际挂接没验。
+
+### 2.6 `@deepseek-ai/dsh-llm` 的 `createUserMessage` 能不能从 bundle 里 import —— 不能；已用替代写法
+
+- 探针在 bundle 里 `await import('@deepseek-ai/dsh-llm')`：`ERR_MODULE_NOT_FOUND: Cannot find package '@deepseek-ai/dsh-llm' imported from …\probe-plugin\index.js`。原因：loader 用 `link:` 包的真实路径做原生 ESM 解析，第三方包目录往上找不到 DSH 的 `node_modules`，也没有任何模块解析钩子。
+- 替代写法（`lib/messages.js` 的 `userMessage`）：自己构造 `{ id: <uuid>, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user' } }` 并冻结。和 `createUserMessage` 的产物形状一致（源码 `dsh-llm/src/message.ts`：`deepFreeze(structuredClone({ ...input, role: 'user', id: randomUUID() }))`，`MessageId` 只是类型标记）。
+- 实跑：`agent.inject` 接受，记为 `agent/inbox/spliced`，不唤醒；`agent.followup` 接受并真的开了一轮，消息被写成 `user/message` 事件（`source.kind === 'user'`，内容就是新建模板），随后模型请求因隔离环境没有凭据而失败、一轮正常结束；会话标题服务也拿它当首条提示生成了标题请求。也就是说替代写法过了真实的 `session.append('user/message')` 校验路径。
+
+### 2.7 `save <名字>` 的取数：能不能从会话日志读到最近一次 `workflow` 工具调用的 `arguments` —— 读路径通过；取数逻辑只有单元测试和源码核对
+
+- 能读：handler 里 `agent.session.snapshotEvents()` 能拿到当前会话全部事件，类型和字段与 `dsh-session/src/types.ts` 一致。本会话没有成功的调用时命令返回「没能从会话记录里取到脚本，请让 Agent 直接写文件。」
+- 没能在隔离实例里造出一条真实的 `workflow` 工具调用来验"读到脚本"这一步：
+  - 只有模型发起的调用才有 `tool/call`（执行器只有收到 `log` 才写根调用事件）；隔离环境没有凭据，模型请求发不出去，到不了 pre-step。
+  - 也不能手工合成：V4 会话格式要求 `tool/call` 必须对应之前某条 `assistant/message` 里宣告过的调用（`dsh-session-format-v3-to-v4/src/relationships.ts` 的 `tool()`，否则 `has no advertised tool lifecycle`）。上一轮"传 `log` 写坏会话"就是这个原因。
+- 做了的替代验证：取数逻辑 `lib/savelog.js` 用按 V4 形状构造的事件做单元测试（前台成功、后台成功、最近一次失败往前找、参数不是 JSON、其他工具、缺结果）；成功判据读的是 `dsh-tool-workflow/src/index.ts` 和 `record.ts`（后台运行的 `tool/result` 不是错误，且同一 `runId` 的 `tool-workflow/run-end` 是 `completed`）。
+- 实现细节：保存到项目目录 `<项目根>/.dsh/workflows/<名字>.dwf.js`；项目里已有同名就拒绝，提示里写明 `/workflow save <名字> --force`；带 `--force` 才覆盖。头部的 `description`、`whenToUse` 取自调用时的 `meta`，`args` 的类型从示例值推断，全部标 `required: true`。渲染出来的文件先解析一遍再写盘，解析不过按 error 返回、不写。
+
+### 2.8 补充验证（不在七条里，但第 4 节要求的）
+
+在 web 模板 profile 里，从同一进程对 `http://127.0.0.1:<随机端口>/api/dsh-workflows/…` 发真实请求（先用 `connection.authenticatedUrl` 的启动令牌换 cookie）：
+
+- 鉴权栅栏：不带 cookie 的 `GET /health` → `401 unauthorized`；带 cookie → `200 { ok: true, version: "0.1.0" }`。用 `POST` 打只注册了 `GET` 的 `/health` → `404`（落到共享通道）。
+- `GET /list?cwd=`：`projectRoot`、`globalRoot` 正确；`items` 项目在前全局在后、按名字排序；坏文件 `valid: false` 且带中文原因；全局同名被项目级遮蔽的 `shadowed: true`。
+- `GET /get`：带 `script`；`scope=global` 取全局那份；错误码与状态：`not_found` 404、`invalid_name` 400、`bad_request` 400（相对路径的 `cwd`、非法 `scope`）。
+- `GET /runs`：新的在前；`?name=` 过滤；`limit` 不是正整数 → 400；`limit=500` 被截到 200。
+- `POST /run`：未声明参数 → `invalid_args` 400；头部坏 → `invalid_workflow` 422；正文编译不过 → `invalid_workflow` 422 且不建会话（12-02 00:52）；`cwd` 不存在 → `bad_request` 400 且不建目录（同上）；正常 → `200 { ok, runId, jobId, sessionId }`。
+- `POST /create`：空需求 → 400；正常 → `200 { ok, sessionId }`（会唤醒模型，只验了一次，见 2.6）。
+- `POST /promote`：复制到全局 → `200 { ok, path }`；已有同名 → `exists` 409；项目里没有 → 404；项目里是指向目录外的符号链接 → `403 forbidden_path`，全局目录里没有出现那个文件（12-02 00:52）。
+- `POST /delete`：先删项目级再删全局，各返回被删路径；都没有 → 404；`name: "../echo"` → `invalid_name`，文件原样。
+- `run` / `delete` 的可选 `scope`（12-02 00:25 增量）：`scope: 'project' | 'global'` 传了就只在那一个目录里找，找不到 `not_found`；不是这两个之一 `bad_request`（`null`、空串按没传处理）；不传照旧项目级优先。被同名项目级盖住的全局工作流靠它单独运行和删除。`delete` 的响应带实际删掉的 `scope`。`promote` 不接受 `scope`：请求体里带了会被**忽略**（不报错），理由是别的路由对请求体里的多余字段也都是忽略的，保持一致。判定在 `lib/store.js` 的 `scopeOrder`，`get`、`delete` 共用。这一条只有单元测试。
+- 重载修正：12-02 00:04 那次往隔离的 `runs.json` 塞了一条没有 `owner` 的假 `running` 记录后重启实例，插件加载时它已变成 `failed`，`endedAt` 是启动时刻，旧的正常记录原样保留。那之后规则改了（见第 3 节：只有 `owner.pid` 那个进程已经不在的才标 `failed`，`summary` 改成「运行已中断」），新规则只有单元测试：本进程的不动、别的活进程的不动、其余标 `failed`。
+- 请求体不是 JSON 对象 → `bad_request` 400。
+
+最后一次隔离运行是 12-02 00:52（pid 20104，单实例、堆上限生效），用的是评审修改之后的代码。会唤醒模型的 `POST /create` 那次运行没有做（12-01 20:55 验过一次，之后探针默认关掉）。
+
+## 3. 实现决定（约定没写死的地方）
+
+- **语言**：先看 Host 上有没有显式的界面语言偏好——`ctx.get('settings')?.describe()` 里 `ns === 'locale'` 的 `value.preference`（Settings「语言」行写进 Host 用户设置的那个字段，`dsh-client-locale`）。有就按它（`zh*` → 中文，其余 → 英文）；没有就按 Host 进程的系统区域（`Intl.DateTimeFormat().resolvedOptions().locale`，本机是 `zh-CN`）。缓存在插件实例里，收到 `settings/document-updated`（`locale`）后重算。新建流程的消息模板不按这个走，按 CONTRACT 3.2：需求里含中文用中文模板。
+  - 实测：隔离实例里这个偏好是空的（`locale => {}`），命令返回中文，说明走的是系统区域回退。真实 Desktop 上设置了偏好之后的读取只有单元测试覆盖。
+- **命令的 `description` / `hint`**：注册时按当时语言生成一次，之后不会跟着语言切换变（命令注册表没有多语言）。
+- **`runs.json`**：`<DSH_HOME>/dsh-workflows/runs.json`，`DSH_HOME` 的取法照 `dsh-home-paths`（显式配置 → `$DSH_HOME` → `~/.dsh`），显式配置用 `profileContext.home`。写入串行化（后一次一定落在前一次之后），临时文件加 `rename`。
+  - 每条记录带 `owner: { pid }`。加载时：`pid` 是本进程的不动（热重载后运行还在，等它的 `workflow/end`）；是别的进程、且 `process.kill(pid, 0)` 不抛错（或抛 `EPERM`）的也不动；其余（包括没有 `owner` 的旧记录）标 `failed`，`summary`「运行已中断」。
+  - 写失败（`rename` 偶发 `EPERM`、`EBUSY`）：记 `dirty`，隔 250 毫秒、1 秒、4 秒各重试一次，之后每次 `persist()` / `flush()` 再试；卸载时 `flush()` 最多再试三次。同一个错误只告警一次。重试用的是 `unref` 的定时器，不会拖住进程；`close()` 取消它。
+  - 读不出来（不是 JSON、不是数组）：先改名成 `runs.json.corrupt` 留底（已有就盖掉），再从空列表开始。
+- **启动失败也记一条**：脚本不解析、没有 `workflow` 工具这类没真正跑起来的调用，也写一条 `failed` 记录（没有 `runId`），`summary` 是原因。
+- **路由 `run` 的顺序**：`cwd` 必须是已存在的目录 → 名字 → 找到文件且头部合法 → `new vm.Script('(async () => {\n' + script + '\n})()')` 编译一遍 → 参数校验 → 建会话 → 启动 → 成功后才注入上下文消息。建了会话又失败时，错误信息末尾带「（会话 <id> 已经建好了）」。前台跑完的情形没有结算通知可等，不注入。
+- **路由 `run` 的 signal**：用一个新的、永不中止的 signal，不用 HTTP 请求的。后台运行属于 job，要活过这次响应；浏览器拿到 `sessionId` 就跳走，请求的 signal 随之结束。命令 handler 用 `invocation.signal`，和约定一致。
+- **名字和路径**：名字先过正则（含 Windows 保留设备名）再拼路径；拼完用 `path.relative` 核对还在目录内；读之前再用 `realpath` 核对一次，目录里指向外面的符号链接在 `get` / `promote` 里报 `forbidden_path`、在 `list` 里标解析失败，不读内容也不复制。磁盘上的文件名必须和请求的拼写完全一致（对目录列表做精确比对），大小写对不上的不算存在。删除只 `unlink` 两个目录里直接的 `<名字>.dwf.js`（先 `lstat`，目录不碰；删符号链接只删链接本身）。
+- **文件系统的错误**：`mkdir`、写临时文件、`rename`、读源文件、`unlink` 的失败都转成 `DwfError('internal')`，消息里带系统错误原文。命令 handler 末尾有兜底：任何抛出的东西都变成 `{ kind: 'error' }`，不会让 handler reject。
+- **头部解析的细则**（约定只说"YAML 子集"）：
+  - 标记行上 `dsh-workflow` 之后只能是空白或 `#` 注释；块注释在第一个 `*/` 结束。块注释超过 64 KiB、单行超过 4096 个字符直接判失败，不解析。
+  - 数字正则写成无歧义的形式 `(?:\d+(?:\.\d*)?|\.\d+)`，长数字串不会回溯爆炸（原来的写法在 4 万位数字上要 2.3 秒，一个坏文件就能卡住 Host）。
+  - 缩进只能用空格；同一深度必须用同一个缩进量；最多三层。缩进错乱、键重复、值下面再挂子项都算失败。
+  - `required` 只认不带引号的 `true` / `false`；`default` 按字面解析（布尔、数字、`null`、行内 JSON），带引号的一律当字符串。默认值和声明的类型对不上时不判失败，丢弃并给一条 warning。
+  - 顶层不认识的键、参数里不认识的字段：忽略并进 `warnings`。脚本里有 `export const meta`：`warnings`（引擎会拒绝运行，列表里提前提示）。
+  - `args:` 下面什么都没有或 `{}` 算空；参数名下没有字段算一个可选的 string 参数。
+- **渲染头部时**：值里含换行、回车或控制字符的一律加引号（JSON 转义），不然一行就断了。
+- **语法**：`list` / `run` / `delete` / `save` 是关键字，想跑同名的工作流要写 `/workflow run list`。第一个 token 是合法名字且其余都是 `key=value` 时按运行处理——找不到报 `not_found`，并提示怎么新建，不改当成新建需求。`save <名字> [--force]`，`--force` 可以放在名字后面任意位置；`delete`、`save` 后面有多余的文字返回用法错误。
+- **错误码**：约定列的七个之外加了 `bad_request`（400，请求本身不合法：`cwd` 不是绝对路径或不是已存在的目录、缺 `name`、`scope` 非法、`limit` 非法）和 `unavailable`（503，当前环境没有 `sessionController` 或 Agent 没有 `workflow` 工具）。`invalid_args` 用 400，`invalid_workflow` 用 422。
+- **`scope`**：`run`、`delete` 的可选 `scope` 只用来限定查找范围；运行记录里的 `scope` 是实际跑到的那一份的。
+
+## 4. 和 CONTRACT 不一致或多出来的地方
+
+早先列的几条（`warnings` 字段、`bad_request` / `unavailable`、`run` 不用请求的 signal、`save` 的存法和 `required: true`、启动失败也记一条、`summary` 只在失败时有、`scope`、`save` 的 `--force`、缺 `name` 报 `bad_request`、保留设备名、前台完成时的处理）lead 已经写进约定，不再算偏离。剩下的是约定没写明处的取舍：
+
+1. `promote` 收到 `scope` 时忽略而不是报错（约定给了两种选择，理由见第 2.8 节）。
+2. `scope` 传 `null` 或空串按没传处理，不算 `bad_request`。
+3. `/workflow list` 在一个工作流都没有时只返回一句提示，不带用法行。
+4. 命令 `description` 是「运行已保存的工作流，或用一句需求新建」（中文）/ "Run a saved workflow, or create one from a request"，注册时按当时语言定一次。
+5. 头部解析的细则（大小上限、缩进一致、键不重复、`required` 只认不带引号的 `true` / `false`、默认值类型不符只给 warning 等，见第 3 节）比约定写得细。
+6. 后台运行被禁用、前台跑完时：路由的响应仍是 `{ ok, runId, sessionId }`（没有 `jobId`），不带结果值——结果只有命令卡片显示；这种运行不往会话里注入上下文消息。
+7. 运行记录多一个 `owner: { pid }` 字段（约定第 5 节要求带，但第 4 节的 `RunRecord` 形状里还没列）。
+
+## 5. 已知限制
+
+- **跑完的结果值拿不到，`summary` 留空**：`workflow/end` 不带值；值只在后台 job 结算后由 `ctx.jobs.read` 交出，而且只交一次——`dsh-tool-jobs` 发结算通知时自己会调 `read`，模型之后 `job_output` 再读。插件如果先 `read` 就会把本该交给模型的结果抢走，所以不读；`jobs.get` / `readAt` 拿不到结果值。失败的运行有 `error` 文本，照存。
+- 两个 Host 共用一个 `DSH_HOME` 时会互相覆盖 `runs.json`（约定里已写明）。
+- 运行记录里的 `cwd` 取的是会话当前有效目录（`workingDirectory`），没有就取会话头里的。
+- `agent.session.snapshotEvents()` 在源码里标了 deprecated（"new calls are prohibited"，是对官方包的要求）；第三方没有等价的同步读法，这里照用。
+
+## 6. 未能核实清单
+
+1. Desktop 真机上：插件启动的运行在时间线上是否渲染成官方「运行工作流」节点；`/` 菜单里命令的样子；从管理页建会话后浏览器是否自动跳过去（界面侧）。
+2. 真实模型下的闭环：后台 job 结算唤醒模型 → 模型读 `job_output` → 向用户汇报。隔离环境只验到"结算通知唤醒了 Agent 并开了一轮"，模型请求因没有凭据失败。
+3. `save <名字>` 对一条真实模型产生的 `workflow` 调用取到脚本（见 2.7）。
+4. 脚本真的调 `agent()` 时的表现：子会话、并发上限、额度消耗。
+5. 非 `danger-full-access` 权限模式下，程序化调 `workflow` 工具会不会弹审批；Windows ACL 沙箱下 PTC 能否起进程。隔离实验一直用 `danger-full-access`。
+6. 后台运行被禁用时的真实表现（工具改成前台跑完）：只有单元测试。
+7. `runs.json` 的写失败重试、坏文件留底、按 `owner.pid` 的重载修正：只有单元测试（含注入的失败文件系统）；真机上 Windows 偶发的 `EPERM` / `EBUSY` 没有复现过。
+8. 有已注册工作区时 `attachSession` 的实际效果。
+9. 插件在 Desktop 上热重载 / 卸载时 `ctx.inject` 子上下文和路由的清理，以及热重载后本进程的运行是否照常等到 `workflow/end`。
+10. Desktop 上显式设置了界面语言后的语言读取。
+11. 卸载或升级 bundle 会不会清理 `$DSH_HOME/dsh-workflows/`。
+
+## 7. 过程记录
+
+**2026-12-01 20:56 的内存耗尽**：20:50–20:57 之间我起过 7 个隔离实例（都在 `%TEMP%\dsh-wf-host-dev\`），第 6、7 个间隔很短。Windows 事件日志在 20:54–20:56 记了四次「虚拟内存不足」，DSH Host 在 20:56:48 退出；lead 查明主要来源是测试进程的内存暴涨，与隔离实例无关。之后按 lead 的规矩：
+
+- 一次只跑一个实例，启动脚本会先查有没有别的 CLI 模式实例（命令行含 `dsh-desktop-host\lib\cli.js`），有就拒绝启动；退出后等 pid 消失才返回；空闲物理内存低于 2.5 GB 也拒绝启动。
+- 启动前设 `NODE_OPTIONS=--max-old-space-size=1536`。实测 Electron 的 Node 模式接受：探针里 `v8.getHeapStatistics().heap_size_limit` 是 1632 MB，启动日志没有相关警告。
+- 会唤醒模型的路径（`POST /create`）改成探针的可选项，总共只验了一次。
+- 单元测试只跑自己的文件，串行、1 GiB、60 秒超时；全套 `test/run.cjs` 等界面侧报全绿再跑。
+
+**2026-12-02 00:38–00:55 评审修改**：按独立评审的十条改完（符号链接的 `promote`、数字正则与头部上限、按 `owner.pid` 的重载修正、`runs.json` 写失败重试、`run` 先编译再建会话、`cwd` 必须已存在、handler 兜底、`save` 的覆盖保护和引号、与约定对齐的几处、`writeAtomic` 清临时文件和坏文件留底）。其中 `promote` 的符号链接和 `run` 的编译检查在隔离实例里实跑过一次（12-02 00:52，pid 20104），其余是单元测试。顺手清掉了 `%TEMP%` 里 564 个 `dwf-*` 测试 fixture 目录（只清本侧的六个前缀），之后测试都用 `t.after` 自己删。

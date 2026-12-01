@@ -19,5 +19,17 @@ if (files.length === 0) {
   process.exit(1);
 }
 console.log(`running ${files.length} test file(s)`);
-const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit', cwd: root });
+// One test process at a time, each with a 1 GiB heap cap. A failing DOM assertion can make
+// node try to print a huge diff; without the cap that took several GiB and, on a 16 GiB
+// machine, starved the whole system (DSH's host process died with it on 2026-12-01).
+const result = spawnSync(
+  process.execPath,
+  ['--test', '--test-concurrency=1', '--max-old-space-size=1024', '--test-timeout=60000', ...files],
+  // A hung test (an uncleared polling timer, for example) must not hold the run forever.
+  { stdio: 'inherit', cwd: root, timeout: 15 * 60 * 1000 },
+);
+if (result.error && result.error.code === 'ETIMEDOUT') {
+  console.error('test run exceeded 15 minutes and was stopped');
+  process.exit(124);
+}
 process.exit(result.status == null ? 1 : result.status);

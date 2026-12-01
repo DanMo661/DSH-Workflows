@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH-Workflows",
+    "description": "ZCode-style workflows: save orchestration scripts as files, rerun them with arguments, and manage them from one page."
+  }
+}

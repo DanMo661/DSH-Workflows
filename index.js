@@ -1,0 +1,64 @@
+/**
+ * DSH-Workflows — Host side.
+ *
+ * Registers the `/workflow` command, the `/api/dsh-workflows` routes and the `workflow/end`
+ * listener, and keeps the run records under `<DSH_HOME>/dsh-workflows/runs.json`.
+ *
+ * Composition notes (see docs/HOST-NOTES.md for the evidence):
+ * - `inject` names only services every composition has (`commands`, `tools`). `workflowEngine`
+ *   never appears here: on Desktop it lives inside each Agent preset and a root `inject` for it
+ *   never activates. Optional services (`connection`, `sessionController`, `jobs`, `settings`,
+ *   `workspaceRegistry`, `sessionTitle`) are read with `ctx.get()` and checked before use.
+ * - Runs always go through `ctx.tools.execute` (background, no `log`), never the engine directly.
+ */
+import { createRequire } from 'node:module'
+import { createStore } from './lib/store.js'
+import { RunStore } from './lib/runs.js'
+import { createRunner } from './lib/runner.js'
+import { createCommandHandler } from './lib/command.js'
+import { registerRoutes } from './lib/routes.js'
+import { createLang } from './lib/locale.js'
+import { bindT } from './lib/i18n.js'
+
+const require = createRequire(import.meta.url)
+const { version } = require('./package.json')
+
+export const name = 'dsh-workflows'
+export const inject = ['commands', 'tools']
+
+const warn = (ctx, message) => {
+  try { ctx.logger?.warn?.(`dsh-workflows: ${message}`) } catch { /* logging is best effort */ }
+}
+
+export function apply(ctx) {
+  const lang = createLang(ctx)
+  const text = (key, params) => bindT(lang.current)(key, params)
+
+  // The harness home in use (profile home, else $DSH_HOME, else ~/.dsh) holds the global workflows and the run records.
+  let home
+  try { home = ctx.get('profileContext')?.home } catch { home = undefined }
+  const store = createStore({ home, t: text })
+  const runs = new RunStore({ dir: store.dataDir, interruptedSummary: text('runs.interrupted'), warn: (message) => warn(ctx, message) })
+  // Runs left `running` by the previous process can never settle: mark them failed.
+  runs.load()
+
+  const runner = createRunner({ ctx, runs, t: text })
+  // Every workflow run in the process, including the model's own, reports here; records are matched by run id.
+  ctx.on('workflow/end', (info, result) => runner.onEnd(info, result))
+  // On unload (a hot reload included) the pending run records are written and the retry timer cancelled.
+  ctx.effect(() => async () => { await runs.flush(); runs.close() }, 'dsh-workflows: flush run records')
+
+  ctx.effect(() => ctx.commands.register({
+    name: 'workflow',
+    description: text('cmd.description'),
+    input: { hint: text('cmd.hint') },
+    // recordInput keeps its default (true): the input text is written to the session log.
+    handler: createCommandHandler({ ctx, store, runner, lang }),
+  }), 'dsh-workflows: /workflow command')
+
+  // The routes need the Web composition's `connection`, which may activate after this plugin
+  // (and is absent in headless profiles): `ctx.inject` runs the callback once it exists.
+  ctx.inject(['connection'], (web) => {
+    registerRoutes(web, { ctx: web, store, runs, runner, lang, version })
+  })
+}
