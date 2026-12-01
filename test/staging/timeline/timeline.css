@@ -1,0 +1,29 @@
+.dwf-timeline .dwf-detailName h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwf-timelineBack{flex:none;margin-left:-8px}
+.dwf-timelineFacts{margin:0 0 20px}
+.dwf-timelineMuted{margin:0;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:20px}
+.dwf-timelinePhase{margin:0 0 20px}
+.dwf-timelinePhaseHead{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.dwf-timelinePhaseTitle{flex:1;min-width:0;margin:0;overflow:hidden;font-size:14px;line-height:22px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.dwf-timelineTime{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;white-space:nowrap}
+.dwf-timelineNodes{margin:0;padding:0;list-style:none}
+.dwf-timelineNode{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:12px}
+.dwf-timelineNodeBody{min-width:0;padding:0 0 16px}
+.dwf-timelineNode:last-child .dwf-timelineNodeBody{padding-bottom:0}
+.dwf-timelineRail{position:relative;align-self:stretch}
+.dwf-timelineRail::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:var(--dsw-alias-border-l3)}
+.dwf-timelineNode:first-child .dwf-timelineRail::before{top:7px}
+.dwf-timelineNode:last-child .dwf-timelineRail::before{bottom:calc(100% - 15px)}
+.dwf-timelineRail .dwf-dot{position:absolute;top:7px;left:50%;width:8px;height:8px;transform:translateX(-50%)}
+.dwf-timelineNodeHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;line-height:22px}
+.dwf-timelineLabel{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.dwf-timelineLink{flex:0 1 auto;min-width:0;max-width:100%;margin:-2px -6px;padding:2px 6px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+@media (hover:hover){.dwf-timelineLink:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-business-primary)}}
+.dwf-timelineNodeHead .dwf-timelineTime{margin-left:auto}
+.dwf-timelineLogBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.dwf-timelineLogBar .dwf-sectionTitle{margin-bottom:0}
+.dwf-timelineLog{border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-markdown-code-block);overflow:hidden}
+.dwf-timelineLogLines{max-height:320px;overflow:auto}
+.dwf-timelineLogLine{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;margin:0;padding:2px 12px;color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:20px}
+.dwf-timelineLogTime{color:var(--dsw-alias-label-tertiary)}
+.dwf-timelineLogMessage{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}

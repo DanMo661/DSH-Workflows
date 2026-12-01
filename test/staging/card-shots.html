@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DSH-Workflows · workflow run card · mock screenshots</title>
+<!-- Offline stage for test/staging/card-shots.cjs: the repository's client.js once it carries the
+     card section (else the staged test/staging/card-section.js as out/card-stage.js) in a plain page,
+     with the Host routes mocked (window.__SHOT_*), the DSH theme tokens approximated by
+     ../client/tokens.css and card-tokens.css, and no Harness around it. It renders the card; it
+     does not verify the installed plugin. -->
+<link rel="stylesheet" href="../client/tokens.css">
+<link rel="stylesheet" href="card-tokens.css">
+<style>
+  html { margin: 0; }
+  body { margin: 0; min-height: 100%; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-family); font-size: 14px; }
+  body { padding: 28px 0 40px; }
+  .stage { display: flex; flex-direction: column; gap: 4px; width: min(760px, calc(100% - 48px)); margin: 0 auto; }
+  /* A stand-in for the two kinds of conversation rows around the card. */
+  .bubble { max-width: 78%; margin: 6px 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--dsw-alias-markdown-code-block); color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 22px; }
+  .bubble[data-who="user"] { align-self: flex-end; background: var(--dsw-alias-state-business-tertiary); }
+</style>
+<div id="app"></div>
+<script src="../vendor/node_modules/react/umd/react.production.min.js"></script>
+<script src="../vendor/node_modules/react-dom/umd/react-dom.production.min.js"></script>
+<script>
+  // The platform module table, as the shipped client.js sees it.
+  window.__platformRequire = function (name) {
+    if (name === 'react') return window.React;
+    if (name === 'react-dom') return window.ReactDOM;
+    throw new Error('no module ' + name + ' in the platform module table');
+  };
+</script>
+<script src="out/card-stage.js"></script>
+<script src="card-shots-page.js"></script>

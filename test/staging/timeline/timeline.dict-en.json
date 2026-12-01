@@ -1,0 +1,23 @@
+{
+  "timeline.label": "Run timeline",
+  "timeline.back": "Back to workflow",
+  "timeline.loading": "Loading timeline…",
+  "timeline.error": "Failed to load the timeline",
+  "timeline.missing": "This run has no timeline data",
+  "timeline.missing.hint": "Timelines live in memory only and are gone after the plugin restarts.",
+  "timeline.started": "Started",
+  "timeline.duration": "Duration",
+  "timeline.runningFor": "Running for {duration}",
+  "timeline.duration.seconds": "{s}s",
+  "timeline.duration.minutes": "{m}m {s}s",
+  "timeline.duration.hours": "{h}h {m}m",
+  "timeline.duration.days": "{d}d {h}h",
+  "timeline.waiting": "Waiting for the first phase…",
+  "timeline.unphased": "Outside any phase",
+  "timeline.openChild": "Open the session of {label}",
+  "timeline.log.title": "Log",
+  "timeline.log.empty": "No log output yet",
+  "timeline.log.showAll": "Show all {count} lines",
+  "timeline.log.showRecent": "Show the last {count} lines",
+  "run.handoff": "The current mode needs approval, so the Agent runs it in that session"
+}

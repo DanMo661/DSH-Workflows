@@ -16,6 +16,7 @@
   const API = '/api/dsh-workflows';
   const POLL_MS = 5000; // run-history refresh while a run is `running`
   const RUNS_LIMIT = 50; // records asked per runs read (the route caps at 200)
+  const TIMELINE_POLL_MS = 2000; // run timeline refresh while the run is `running`
   const NOTICE_MS = 5000; // success notices dismiss themselves
   const JUMP_DELAY_MS = 250; // lets the "started" notice paint before the session opens
 
@@ -137,6 +138,83 @@
       'notice.started': 'Started',
       'notice.createStarted': 'Handed to the Agent',
       'notice.dismiss': 'Dismiss',
+      'runs.openTimeline': 'Show the timeline of this run',
+      // @@extra-dict-en@@
+
+      'card.run.label': 'Workflow run {name}',
+      'card.status.running': 'Running',
+      'card.status.completed': 'Completed',
+      'card.status.stopped': 'Stopped',
+      'card.status.failed': 'Failed',
+      'card.status.interrupted': 'Interrupted',
+      'card.status.pending': 'Not started',
+      'card.count.phases': '{count} phases',
+      'card.count.phaseOne': '1 phase',
+      'card.count.agents': '{count} subagents',
+      'card.count.agentOne': '1 subagent',
+      'card.expand': 'Expand the workflow run',
+      'card.collapse': 'Collapse the workflow run',
+      'card.track.label': 'Phases',
+      'card.track.empty': 'No subagent has started yet.',
+      'card.track.filter': 'Show only the subagents of this phase',
+      'card.track.clear': 'All subagents',
+      'card.phase.unassigned': 'Unassigned',
+      'card.phase.empty': 'Untitled phase',
+      'card.phase.progress': '{settled}/{total}',
+      'card.agents.label': 'Subagents',
+      'card.script.label': 'Script',
+      'card.script.log': 'Script log',
+      'card.script.logEmpty': 'The script has not logged anything yet.',
+      'card.script.noTimeline': 'This run has no timeline data.',
+      'card.script.failed': 'The timeline could not be loaded: {message}',
+      'card.script.source': 'Script source',
+      'card.script.for': 'Saved workflow: {name}',
+      'card.script.show': 'Show the script source',
+      'card.script.hide': 'Hide the script source',
+      'card.script.lines': '{count} lines',
+      'card.script.sourceFailed': 'The script could not be loaded: {message}',
+      'card.retry': 'Retry',
+      'card.run.started': 'Started',
+      'card.run.duration': 'Duration',
+      'card.agent.unnamed': 'Unnamed subagent',
+      'card.agent.detailFor': 'Details of {name}',
+      'card.agent.phase': 'Phase',
+      'card.agent.status': 'Status',
+      'card.agent.started': 'Started',
+      'card.agent.duration': 'Duration',
+      'card.agent.result': 'Result',
+      'card.agent.runningFor': 'Running for {duration}',
+      'card.agent.open': 'Open session',
+      'card.agent.session': 'Session {id}',
+      'card.agent.openFailed': 'Could not open the session: {message}',
+      'card.agent.stop': 'Stop',
+      'card.agent.stopFor': 'Stop {name}',
+      'card.agent.stopping': 'Stopping',
+      'card.agent.stopFailed': 'Could not stop {name}: {message}',
+      'card.agent.stopUnknown': 'the Harness did not accept the request',
+      'card.close': 'Close',
+      'sidebar.title': 'Automations & Workflows',
+      'timeline.label': 'Run timeline',
+      'timeline.back': 'Back to workflow',
+      'timeline.loading': 'Loading timeline\u2026',
+      'timeline.error': 'Failed to load the timeline',
+      'timeline.missing': 'This run has no timeline data',
+      'timeline.missing.hint': 'Timelines live in memory only and are gone after the plugin restarts.',
+      'timeline.started': 'Started',
+      'timeline.duration': 'Duration',
+      'timeline.runningFor': 'Running for {duration}',
+      'timeline.duration.seconds': '{s}s',
+      'timeline.duration.minutes': '{m}m {s}s',
+      'timeline.duration.hours': '{h}h {m}m',
+      'timeline.duration.days': '{d}d {h}h',
+      'timeline.waiting': 'Waiting for the first phase\u2026',
+      'timeline.unphased': 'Outside any phase',
+      'timeline.openChild': 'Open the session of {label}',
+      'timeline.log.title': 'Log',
+      'timeline.log.empty': 'No log output yet',
+      'timeline.log.showAll': 'Show all {count} lines',
+      'timeline.log.showRecent': 'Show the last {count} lines',
+      'run.handoff': 'The current mode needs approval, so the Agent runs it in that session',
       'integrated.tabs.label': 'Page sections',
       'integrated.tab.workflows': 'Workflows',
     },
@@ -255,6 +333,83 @@
       'notice.started': '已启动',
       'notice.createStarted': '已交给 Agent',
       'notice.dismiss': '关闭提示',
+      'runs.openTimeline': '查看这次运行的时间线',
+      // @@extra-dict-zh@@
+
+      'card.run.label': '工作流运行：{name}',
+      'card.status.running': '运行中',
+      'card.status.completed': '已完成',
+      'card.status.stopped': '已停止',
+      'card.status.failed': '失败',
+      'card.status.interrupted': '已中断',
+      'card.status.pending': '未开始',
+      'card.count.phases': '{count} 个阶段',
+      'card.count.phaseOne': '1 个阶段',
+      'card.count.agents': '{count} 个子代理',
+      'card.count.agentOne': '1 个子代理',
+      'card.expand': '展开工作流运行',
+      'card.collapse': '收起工作流运行',
+      'card.track.label': '阶段',
+      'card.track.empty': '还没有子智能体启动。',
+      'card.track.filter': '只看这个阶段的子智能体',
+      'card.track.clear': '全部子智能体',
+      'card.phase.unassigned': '未分阶段',
+      'card.phase.empty': '未命名阶段',
+      'card.phase.progress': '{settled}/{total}',
+      'card.agents.label': '子智能体',
+      'card.script.label': '脚本',
+      'card.script.log': '脚本日志',
+      'card.script.logEmpty': '脚本还没有输出。',
+      'card.script.noTimeline': '这次运行没有时间线数据。',
+      'card.script.failed': '时间线加载失败：{message}',
+      'card.script.source': '脚本原文',
+      'card.script.for': '已保存的工作流：{name}',
+      'card.script.show': '查看脚本原文',
+      'card.script.hide': '收起脚本原文',
+      'card.script.lines': '{count} 行',
+      'card.script.sourceFailed': '脚本原文加载失败：{message}',
+      'card.retry': '重试',
+      'card.run.started': '开始时间',
+      'card.run.duration': '耗时',
+      'card.agent.unnamed': '未命名子智能体',
+      'card.agent.detailFor': '{name} 的详情',
+      'card.agent.phase': '所属阶段',
+      'card.agent.status': '状态',
+      'card.agent.started': '开始时间',
+      'card.agent.duration': '耗时',
+      'card.agent.result': '结果',
+      'card.agent.runningFor': '已运行 {duration}',
+      'card.agent.open': '打开会话',
+      'card.agent.session': '会话 {id}',
+      'card.agent.openFailed': '打不开会话：{message}',
+      'card.agent.stop': '停止',
+      'card.agent.stopFor': '停止 {name}',
+      'card.agent.stopping': '停止中',
+      'card.agent.stopFailed': '停止 {name} 失败：{message}',
+      'card.agent.stopUnknown': 'DSH 没有接受这次请求',
+      'card.close': '关闭',
+      'sidebar.title': '自动化与工作流',
+      'timeline.label': '运行时间线',
+      'timeline.back': '返回工作流详情',
+      'timeline.loading': '正在加载时间线…',
+      'timeline.error': '时间线加载失败',
+      'timeline.missing': '这次运行没有时间线数据',
+      'timeline.missing.hint': '时间线只保存在服务的内存里，插件重启后就没有了。',
+      'timeline.started': '开始时间',
+      'timeline.duration': '时长',
+      'timeline.runningFor': '已运行 {duration}',
+      'timeline.duration.seconds': '{s} 秒',
+      'timeline.duration.minutes': '{m} 分 {s} 秒',
+      'timeline.duration.hours': '{h} 小时 {m} 分',
+      'timeline.duration.days': '{d} 天 {h} 小时',
+      'timeline.waiting': '等待第一个阶段…',
+      'timeline.unphased': '未分阶段',
+      'timeline.openChild': '打开 {label} 的会话',
+      'timeline.log.title': '日志',
+      'timeline.log.empty': '暂无日志输出',
+      'timeline.log.showAll': '显示全部 {count} 行',
+      'timeline.log.showRecent': '只看最近 {count} 行',
+      'run.handoff': '当前模式需要审批，已交给 Agent 在那个会话里运行',
       'integrated.tabs.label': '页面分区',
       'integrated.tab.workflows': '工作流',
     },
@@ -387,6 +542,10 @@
 @keyframes dwf-pulse{50%{opacity:.35}}
 .dwf-args{display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;vertical-align:top;white-space:nowrap}
 .dwf-runTime{white-space:nowrap}
+.dwf-runRow{cursor:pointer}
+@media (hover:hover){.dwf-runRow:hover td{background:var(--dsw-alias-interactive-bg-hover)}}
+.dwf-runRow--open td,.dwf-runRow--open:hover td{background:var(--dsw-alias-interactive-bg-hover)}
+.dwf-runLink{display:block;margin:-6px -8px;padding:6px 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .dwf-runRelative{margin-left:6px;color:var(--dsw-alias-label-tertiary)}
 .dwf-summary{margin-top:2px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px}
 .dwf-summary p{display:-webkit-box;margin:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
@@ -430,6 +589,133 @@ select.dwf-input{cursor:pointer}
 .dwf-detailScroll{overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){.dwf-spinner,.dwf-status--running .dwf-dot{animation:none}}
+/* @@extra-css@@ */
+.dwf-rc{position:relative;box-sizing:border-box;max-width:100%;margin:6px 0;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:13px;line-height:20px}
+.dwf-rc :focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+.dwf-rc-head{display:flex;align-items:center;gap:8px;min-width:0}
+.dwf-rc-status-icon{display:flex;flex:none;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-state-idle-primary)}
+.dwf-rc[data-run-status=running] .dwf-rc-status-icon{color:var(--dsw-alias-state-business-primary)}
+.dwf-rc[data-run-status=completed] .dwf-rc-status-icon{color:var(--dsw-alias-state-success-primary)}
+.dwf-rc[data-run-status=failed] .dwf-rc-status-icon{color:var(--dsw-alias-state-error-primary)}
+.dwf-rc[data-run-status=cancelled] .dwf-rc-status-icon,.dwf-rc[data-run-status=interrupted] .dwf-rc-status-icon{color:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-status{flex:none;color:var(--dsw-alias-label-secondary)}
+.dwf-rc-name{min-width:0;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-counts{flex:none;margin-left:auto;padding-left:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}
+.dwf-rc-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0 -4px 0 0;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:background-color .15s,color .15s}
+@media (hover:hover){.dwf-rc-toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
+.dwf-rc-chevron{transition:transform .15s}
+.dwf-rc-toggle[aria-expanded=true] .dwf-rc-chevron{transform:rotate(180deg)}
+.dwf-rc-body{margin-top:8px}
+.dwf-rc-track{display:flex;align-items:flex-start;padding:2px 0 2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.dwf-rc-link{flex:1 1 32px;min-width:24px;max-width:72px;height:2px;margin-top:9px;background:var(--dsw-alias-border-l3)}
+.dwf-rc-link[data-done]{background:var(--dsw-alias-state-success-primary)}
+.dwf-rc-phase{display:flex;flex:0 0 auto;flex-direction:column;align-items:center;min-width:104px;max-width:168px;margin:0;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dwf-rc-phase:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dwf-rc-phase[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-active)}
+.dwf-rc-phase-dot{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:20px}
+.dwf-rc-phase-dot::before,.dwf-rc-phase-dot::after{content:'';position:absolute;height:2px;background:var(--dsw-alias-border-l3)}
+.dwf-rc-phase-dot::before{right:50%;left:0}
+.dwf-rc-phase-dot::after{right:0;left:50%}
+.dwf-rc-phase[data-reach] .dwf-rc-phase-dot::before,.dwf-rc-phase[data-status=completed] .dwf-rc-phase-dot::after{background:var(--dsw-alias-state-success-primary)}
+.dwf-rc-phase:first-child .dwf-rc-phase-dot::before,.dwf-rc-phase:last-child .dwf-rc-phase-dot::after{display:none}
+.dwf-rc-dot{position:relative;display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:18px;height:18px;border:2px solid var(--dsw-alias-border-l4);border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-on-color)}
+.dwf-rc-phase[data-status=completed] .dwf-rc-dot{border-color:var(--dsw-alias-state-success-primary);background:var(--dsw-alias-state-success-primary)}
+.dwf-rc-phase[data-status=failed] .dwf-rc-dot{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-primary)}
+.dwf-rc-phase[data-status=stopped] .dwf-rc-dot{border-color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-phase[data-status=running] .dwf-rc-dot{border-color:var(--dsw-alias-state-business-tertiary);border-top-color:var(--dsw-alias-state-business-primary);animation:dwf-rc-spin .8s linear infinite}
+.dwf-rc-phase-name{display:block;max-width:100%;margin-top:4px;overflow:hidden;color:var(--dsw-alias-label-primary);text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-phase[data-status=pending] .dwf-rc-phase-name,.dwf-rc-phase[data-status=completed] .dwf-rc-phase-name{color:var(--dsw-alias-label-secondary)}
+.dwf-rc-phase[aria-pressed=true] .dwf-rc-phase-name{color:var(--dsw-alias-state-business-primary)}
+.dwf-rc-phase-count{display:block;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+.dwf-rc-empty{margin:2px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dwf-rc-agents{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.dwf-rc-chip-wrap{display:inline-flex;align-items:center;box-sizing:border-box;height:26px;border:.5px solid var(--dsw-alias-border-l3);border-radius:13px;background:var(--dsw-alias-bg-layer-1)}
+@media (hover:hover){.dwf-rc-chip-wrap:hover{border-color:var(--dsw-alias-border-l2)}}
+.dwf-rc-chip-wrap[data-selected]{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary)}
+.dwf-rc-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:220px;height:100%;margin:0;padding:0 9px 0 8px;border:0;border-radius:13px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.dwf-rc-avatar{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+.dwf-rc-avatar[data-tone='0']{background:var(--dsw-alias-state-business-primary)}
+.dwf-rc-avatar[data-tone='1']{background:var(--dsw-alias-state-success-primary)}
+.dwf-rc-avatar[data-tone='2']{background:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-avatar[data-tone='3']{background:var(--dsw-alias-state-done-primary)}
+.dwf-rc-avatar[data-tone='4']{background:var(--dsw-alias-chart-messages)}
+.dwf-rc-avatar[data-tone='5']{background:var(--dsw-alias-json-tree-keyword)}
+.dwf-rc-avatar[data-tone='6']{background:var(--dsw-alias-state-success-secondary)}
+.dwf-rc-avatar[data-tone='7']{background:var(--dsw-alias-state-warn-secondary)}
+.dwf-rc-avatar--large{width:10px;height:10px}
+.dwf-rc-chip-icon,.dwf-rc-chip-state{display:inline-flex;flex:none;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
+.dwf-rc-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-chip-wrap[data-status=running] .dwf-rc-chip-state{color:var(--dsw-alias-state-business-primary)}
+.dwf-rc-chip-wrap[data-status=completed] .dwf-rc-chip-state{color:var(--dsw-alias-state-success-primary)}
+.dwf-rc-chip-wrap[data-status=failed] .dwf-rc-chip-state{color:var(--dsw-alias-state-error-primary)}
+.dwf-rc-chip-wrap[data-status=cancelled] .dwf-rc-chip-state,.dwf-rc-chip-wrap[data-status=interrupted] .dwf-rc-chip-state{color:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-spinner{width:12px;height:12px;border-width:1.5px;border-color:var(--dsw-alias-state-business-tertiary)}
+.dwf-rc-status-icon .dwf-spinner{width:14px;height:14px}
+.dwf-rc-stop{display:inline-flex;flex:none;align-items:center;justify-content:center;width:20px;height:20px;margin:0 3px 0 0;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+@media (hover:hover){.dwf-rc-stop:hover{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color)}}
+.dwf-rc-stop[aria-busy=true]{opacity:.5;cursor:progress}
+.dwf-rc-clear{height:24px;margin:0;padding:0 8px;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+@media (hover:hover){.dwf-rc-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
+.dwf-rc-alert{display:flex;flex-basis:100%;align-items:flex-start;gap:4px;margin:0;padding:4px 6px 4px 8px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.dwf-rc-alert-text{flex:1;min-width:0}
+.dwf-rc-panel{margin-top:8px;padding:8px 10px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:18px}
+.dwf-rc-panel-head{display:flex;align-items:center;gap:8px;min-width:0}
+.dwf-rc-panel-icon{display:inline-flex;flex:none;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
+.dwf-rc-panel-title{min-width:0;overflow:hidden;font-weight:500;color:var(--dsw-alias-label-primary);text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-panel-state{display:inline-flex;flex:none;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary)}
+.dwf-rc-panel-close{display:inline-flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px;margin:0 -4px 0 auto;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}
+@media (hover:hover){.dwf-rc-panel-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
+.dwf-rc-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:6px 0 0}
+.dwf-rc-facts dt{color:var(--dsw-alias-label-secondary)}
+.dwf-rc-facts dd{min-width:0;margin:0;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.dwf-rc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.dwf-rc-note{margin:6px 0 0;color:var(--dsw-alias-label-tertiary)}
+.dwf-rc-error{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0;color:var(--dsw-alias-state-error-primary)}
+.dwf-rc-log{max-height:180px;margin:6px 0 0;padding:6px 8px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;list-style:none;overflow:auto}
+.dwf-rc-log-time{margin-right:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dwf-rc-source-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;color:var(--dsw-alias-label-secondary)}
+.dwf-rc-source{max-height:240px;margin:6px 0 0;padding:8px 10px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;white-space:pre;overflow:auto}
+@keyframes dwf-rc-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dwf-rc-dot,.dwf-rc-spinner,.dwf-rc-chevron{animation:none;transition:none}}
+/* Sidebar row relabel (SidebarLabel): the official title span is hidden while ours, rendered
+   through the slot right after it, takes its place. The slot is boxless, so our title is the
+   flex item beside the icon with the geometry of the official title (SidebarRoot.module.css,
+   .panelTitle: the font, weight and line-height come from the row button). It fades in like
+   the official wide-only content when the sidebar expands. */
+[data-dwf-sidebar-hide]{display:none!important}
+[data-dwf-sidebar-slot]{display:contents}
+.dwf-sidebar-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);animation:dwf-sidebar-in 200ms ease-in-out}
+@keyframes dwf-sidebar-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dwf-sidebar-title{animation:none}}
+.dwf-timeline .dwf-detailName h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwf-timelineBack{flex:none;margin-left:-8px}
+.dwf-timelineFacts{margin:0 0 20px}
+.dwf-timelineMuted{margin:0;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:20px}
+.dwf-timelinePhase{margin:0 0 20px}
+.dwf-timelinePhaseHead{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.dwf-timelinePhaseTitle{flex:1;min-width:0;margin:0;overflow:hidden;font-size:14px;line-height:22px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.dwf-timelineTime{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;white-space:nowrap}
+.dwf-timelineNodes{margin:0;padding:0;list-style:none}
+.dwf-timelineNode{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:12px}
+.dwf-timelineNodeBody{min-width:0;padding:0 0 16px}
+.dwf-timelineNode:last-child .dwf-timelineNodeBody{padding-bottom:0}
+.dwf-timelineRail{position:relative;align-self:stretch}
+.dwf-timelineRail::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:var(--dsw-alias-border-l3)}
+.dwf-timelineNode:first-child .dwf-timelineRail::before{top:7px}
+.dwf-timelineNode:last-child .dwf-timelineRail::before{bottom:calc(100% - 15px)}
+.dwf-timelineRail .dwf-dot{position:absolute;top:7px;left:50%;width:8px;height:8px;transform:translateX(-50%)}
+.dwf-timelineNodeHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;line-height:22px}
+.dwf-timelineLabel{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.dwf-timelineLink{flex:0 1 auto;min-width:0;max-width:100%;margin:-2px -6px;padding:2px 6px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:500;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+@media (hover:hover){.dwf-timelineLink:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-state-business-primary)}}
+.dwf-timelineNodeHead .dwf-timelineTime{margin-left:auto}
+.dwf-timelineLogBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.dwf-timelineLogBar .dwf-sectionTitle{margin-bottom:0}
+.dwf-timelineLog{border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-markdown-code-block);overflow:hidden}
+.dwf-timelineLogLines{max-height:320px;overflow:auto}
+.dwf-timelineLogLine{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;margin:0;padding:2px 12px;color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:20px}
+.dwf-timelineLogTime{color:var(--dsw-alias-label-tertiary)}
+.dwf-timelineLogMessage{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .dwf-input--code{min-height:84px;font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:13px;line-height:20px}
 .dwf-tabs{display:inline-flex;flex:none;align-items:center}
 .dwf-tab{margin:0;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:20px;line-height:28px;font-weight:500;white-space:nowrap;cursor:pointer}
@@ -541,6 +827,8 @@ select.dwf-input{cursor:pointer}
         create: (cwd, brief) => call('create', { body: { cwd, brief } }).then(shape),
         remove: (cwd, name, scope) => call('delete', { body: { cwd, name, ...(scope ? { scope } : {}) } }).then(shape),
         promote: (cwd, name) => call('promote', { body: { cwd, name } }).then(shape),
+        // The live timeline lives in the Host's memory only: an unknown run answers not_found.
+        timeline: (runId, signal) => call('timeline', { query: { runId }, signal }).then(shape),
       };
 
       function errorText(error, t) {
@@ -1102,7 +1390,7 @@ select.dwf-input{cursor:pointer}
           long ? h('button', { type: 'button', className: 'dwf-summaryToggle', 'aria-expanded': open, onClick: () => setOpen((value) => !value) }, t(open ? 'runs.collapse' : 'runs.expand')) : null);
       }
 
-      function RunsSection({ t, locale, runs, canOpen, onOpen, now }) {
+      function RunsSection({ t, locale, runs, canOpen, onOpen, now, onSelect, openId }) {
         const items = (runs.data && Array.isArray(runs.data.items)) ? runs.data.items : EMPTY;
         let body;
         if (runs.status === 'loading' || runs.status === 'idle') {
@@ -1118,10 +1406,20 @@ select.dwf-input{cursor:pointer}
             h('tbody', null, items.map((run) => {
               const started = run.startedAt ? stamp(run.startedAt, locale) : null;
               const argsText = compactJson(run.args) || t('runs.noArgs');
-              return h('tr', { key: run.id },
-                h('td', null, h('time', { className: 'dwf-runTime', dateTime: run.startedAt || undefined },
-                  started || t('time.unknown'),
-                  started ? h('span', { className: 'dwf-runRelative' }, relative(run.startedAt, locale, t, now)) : null)),
+              const open = Boolean(onSelect);
+              // The whole row opens the run's timeline; the time cell is the keyboard entry to it.
+              return h('tr', {
+                key: run.id,
+                className: cls(open && 'dwf-runRow', open && openId === run.id && 'dwf-runRow--open'),
+                onClick: open ? (event) => { if (!event.target.closest('button:not(.dwf-runLink)')) onSelect(run, event.target.closest('.dwf-runLink') || event.currentTarget); } : undefined,
+              },
+                h('td', null, open
+                  ? h('button', { type: 'button', className: 'dwf-runLink', 'aria-label': t('runs.openTimeline'), 'aria-pressed': openId === run.id },
+                    h('time', { className: 'dwf-runTime', dateTime: run.startedAt || undefined }, started || t('time.unknown')),
+                    started ? h('span', { className: 'dwf-runRelative' }, relative(run.startedAt, locale, t, now)) : null)
+                  : h('time', { className: 'dwf-runTime', dateTime: run.startedAt || undefined },
+                    started || t('time.unknown'),
+                    started ? h('span', { className: 'dwf-runRelative' }, relative(run.startedAt, locale, t, now)) : null)),
                 h('td', null, h(StatusBadge, { status: run.status, t })),
                 h('td', null, h('code', { className: 'dwf-code dwf-args', title: argsText }, argsText), run.summary ? h(RunSummary, { text: String(run.summary), t }) : null),
                 h('td', null, canOpen
@@ -1135,7 +1433,7 @@ select.dwf-input{cursor:pointer}
           body);
       }
 
-      function DetailPane({ t, locale, selected, detail, runs, canOpen, onOpenRun, onClose, onRun, onPromote, onDelete, promoteBusy, actionError, now, onKeyDown }) {
+      function DetailPane({ t, locale, selected, detail, runs, canOpen, onOpenRun, onSelectRun, openRunId, onClose, onRun, onPromote, onDelete, promoteBusy, actionError, now, onKeyDown }) {
         const panelRef = useRef(null);
         useEffect(() => {
           if (panelRef.current) panelRef.current.focus({ preventScroll: true });
@@ -1184,7 +1482,7 @@ select.dwf-input{cursor:pointer}
               h('h3', { className: 'dwf-sectionTitle' }, t('detail.script')),
               h(ScriptBlock, { script: item.script, t }),
               h('p', { className: 'dwf-scriptHint' }, t('detail.script.hint'))),
-            h(RunsSection, { key: 'runs', t, locale, runs, canOpen, onOpen: onOpenRun, now }),
+            h(RunsSection, { key: 'runs', t, locale, runs, canOpen, onOpen: onOpenRun, onSelect: onSelectRun, openId: openRunId, now }),
           ];
         }
         return h('aside', { className: 'dwf-detail', role: 'region', 'aria-label': t('detail.label'), ref: panelRef, tabIndex: -1, onKeyDown },
@@ -1220,6 +1518,7 @@ select.dwf-input{cursor:pointer}
         const [filter, setFilter] = useState('all');
         const [query, setQuery] = useState('');
         const [selected, setSelected] = useState(null); // { name, scope }
+        const [runView, setRunView] = useState(null); // id of the run whose timeline replaces the detail
         const [dialog, setDialog] = useState(null); // { type: 'run' | 'create' | 'delete', trigger?, error? }
         const [notice, setNotice] = useState(null); // { tone: 'success' | 'error', id, text }
         const [promoteBusy, setPromoteBusy] = useState(false);
@@ -1243,6 +1542,13 @@ select.dwf-input{cursor:pointer}
         const list = useResource((signal) => api.list(cwd, signal), { enabled: active && cwd !== null, key: cwd });
         const detail = useResource((signal) => api.get(cwd, selected.name, selected.scope, signal), { enabled: live && cwd !== null && selected !== null, key: selected ? cwd + '\n' + selected.scope + '/' + selected.name : null });
         const runs = useResource((signal) => api.runs(selected.name, signal), { enabled: live && selected !== null, key: selected ? selected.name : null });
+        // The timeline of one run, shown in place of the workflow detail (CONTRACT §4 `timeline`).
+        // The run whose timeline is shown, as the run history knows it (arguments, session).
+        const runRecord = runView === null || !runs.data || !Array.isArray(runs.data.items) ? undefined : runs.data.items.find((run) => run && run.id === runView);
+        // The Host keeps a timeline under the run id the engine gave (Timeline.runId), which the
+        // history record carries as its own runId; a record without one has only its id to offer.
+        const engineRunId = runRecord && runRecord.runId ? runRecord.runId : runView;
+        const timeline = useResource((signal) => api.timeline(engineRunId, signal), { enabled: live && runView !== null, key: runView });
         const visible = useDocumentVisible();
         const now = useTick(30000); // relative times ("3 min ago") stay honest without a per-second render
 
@@ -1263,6 +1569,9 @@ select.dwf-input{cursor:pointer}
         useEffect(() => {
           if (visible && running) runs.retry();
         }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+        // While the open timeline's run is still going, refresh it every two seconds.
+        const timelineRunning = live && runView !== null && Boolean(timeline.data) && timeline.data.status === 'running';
+        useInterval(timelineRunning && visible ? TIMELINE_POLL_MS : null, timeline.retry);
 
         const notify = useCallback((tone, text) => setNotice({ tone, text, id: Date.now() + Math.random() }), []);
         useEffect(() => {
@@ -1274,13 +1583,28 @@ select.dwf-input{cursor:pointer}
         const select = (item, trigger) => {
           rowRef.current = trigger || null;
           setActionError(null);
+          setRunView(null);
           setSelected({ name: item.name, scope: scopeOf(item) });
         };
+        // A run-history row opens that run's timeline in the detail area; `back` returns to the workflow.
+        const runRowRef = useRef(null);
+        const openRun = (run, trigger) => {
+          runRowRef.current = trigger || null;
+          setRunView(run.id);
+        };
+        const closeRun = () => {
+          setRunView(null);
+          const row = runRowRef.current;
+          runRowRef.current = null;
+          if (row && row.isConnected) row.focus();
+        };
         const closeDetail = () => {
-          setSelected(null);
-          setActionError(null);
           const row = rowRef.current;
+          setSelected(null);
+          setRunView(null);
+          setActionError(null);
           rowRef.current = null;
+          runRowRef.current = null;
           if (row && row.isConnected) row.focus();
           else if (headingRef.current) headingRef.current.focus();
         };
@@ -1288,7 +1612,8 @@ select.dwf-input{cursor:pointer}
           if (event.key !== 'Escape' || event.defaultPrevented || dialog || !selected) return;
           event.preventDefault();
           event.stopPropagation();
-          closeDetail();
+          if (runView !== null) closeRun();
+          else closeDetail();
         };
         // After a successful start the Host opened a Session: show the notice, then go there.
         const jumpTo = async (sessionId) => {
@@ -1305,7 +1630,9 @@ select.dwf-input{cursor:pointer}
           const result = await api.run(cwd, selected.name, args, selectedItem && selectedItem.shadowed ? 'global' : undefined);
           if (!mounted.current) return;
           setDialog(null);
-          notify('success', t('notice.started'));
+          // The approval fallback (CONTRACT §4 run): { ok, handoff, sessionId } names no run
+          // of its own; the Agent of that session runs it. Same jump, another notice.
+          notify('success', t(result && result.handoff ? 'run.handoff' : 'notice.started'));
           await jumpTo(result ? result.sessionId : undefined);
         };
         const handleCreateSubmit = async (brief) => {
@@ -1373,9 +1700,9 @@ select.dwf-input{cursor:pointer}
 
         return {
           t, locale, now, project, projects, cwd, headingRef,
-          filter, setFilter, query, setQuery, selected, dialog, setDialog, notice, setNotice, pickProject: setPickedPath,
-          promoteBusy, deleteBusy, actionError, list, detail, runs, rows, items,
-          select, closeDetail, onPageKeyDown, onListKeyDown, newWorkflow,
+          filter, setFilter, query, setQuery, selected, runView, dialog, setDialog, notice, setNotice, pickProject: setPickedPath,
+          promoteBusy, deleteBusy, actionError, list, detail, runs, timeline, runRecord, rows, items,
+          select, openRun, closeRun, closeDetail, onPageKeyDown, onListKeyDown, newWorkflow,
           handleRunSubmit, handleCreateSubmit, handleDelete, handlePromote, handleOpenRun,
           canOpen: canOpenSession(), selectedItem,
         };
@@ -1473,10 +1800,21 @@ select.dwf-input{cursor:pointer}
         return h(DetailPane, {
           key,
           t: c.t, locale: c.locale, selected: c.selected, detail: c.detail, runs: c.runs, canOpen: c.canOpen, now: c.now,
-          onOpenRun: c.handleOpenRun, onClose: c.closeDetail, onKeyDown: c.onPageKeyDown,
+          onOpenRun: c.handleOpenRun, onSelectRun: c.openRun, openRunId: c.runView, onClose: c.closeDetail, onKeyDown: c.onPageKeyDown,
           onRun: (event) => c.setDialog({ type: 'run', trigger: event.currentTarget }),
           onPromote: c.handlePromote, promoteBusy: c.promoteBusy, actionError: c.actionError,
           onDelete: (event) => c.setDialog({ type: 'delete', trigger: event.currentTarget }),
+        });
+      }
+
+      // The detail area: the run's timeline while one is open, else the selected workflow.
+      function DetailFor({ c }) {
+        if (!c.selected) return null;
+        if (c.runView === null) return h(DetailPaneFor, { c });
+        return h(RunTimeline, {
+          key: 'run:' + c.runView,
+          t: c.t, locale: c.locale, now: c.now, run: c.runRecord, timeline: c.timeline, canOpen: c.canOpen,
+          onOpenSession: c.handleOpenRun, onClose: c.closeRun, onKeyDown: c.onPageKeyDown,
         });
       }
 
@@ -1515,7 +1853,7 @@ select.dwf-input{cursor:pointer}
                   h('h1', { className: 'dwf-title', ref: c.headingRef, tabIndex: -1 }, c.t('title')),
                   h(HeaderActions, { c, label: 'create.new' })),
                 h(WorkflowsBody, { c })))),
-          c.selected ? h(DetailPaneFor, { c }) : null,
+          c.selected ? h(DetailFor, { c }) : null,
           h(Dialogs, { c }),
           h(Toast, { c }));
       }
@@ -1780,12 +2118,1058 @@ select.dwf-input{cursor:pointer}
               h(WorkflowsBody, { c }),
               h(Toast, { c, floating: true })),
             slots.body));
-          if (c.selected) children.push(ReactDOM.createPortal(h(DetailPaneFor, { c }), slots.detail));
+          if (c.selected) children.push(ReactDOM.createPortal(h(DetailFor, { c }), slots.detail));
           children.push(h(Dialogs, { c }));
         }
         return h(React.Fragment, null, ...children);
       }
 
+      // @@card-section@@
+      // ------------------------------------------------------------------
+      // Workflow run card (docs/CONTRACT.md §6.1): the conversation timeline's keyed
+      // `workflow-run` node, drawn after ZCode's workflow instance panel. A status header, a
+      // horizontal phase track, and one chip per subagent. The node carries the durable facts
+      // (name, status, phases, members); the Host's in-memory timeline adds phases that were
+      // only declared, start and end times, and the script's log() output.
+      // ------------------------------------------------------------------
+      const CARD_SLOT = 'conversation.chat.node';
+      const CARD_KEY = 'workflow-run';
+      // Keyed slots elect the entry with the numerically smallest priority; the official node
+      // registers with the default 0, so -1 takes its seat (the way dsh-zui takes turn-trigger).
+      const CARD_PRIORITY = -1;
+      const CARD_POLL_MS = TIMELINE_POLL_MS; // timeline refresh while the run is live
+      const CARD_TICK_MS = 1000; // running durations re-read the clock this often
+      const CARD_ENDING = new Set(['completed', 'failed', 'cancelled']);
+      const CARD_EMPTY = {};
+      const CARD_STATUS_KEY = {
+        running: 'card.status.running',
+        completed: 'card.status.completed',
+        failed: 'card.status.failed',
+        cancelled: 'card.status.stopped',
+        interrupted: 'card.status.interrupted',
+        pending: 'card.status.pending',
+        stopped: 'card.status.stopped',
+      };
+      // Avatar colours: eight Host theme tokens (see .dwf-rc-avatar[data-tone] in CARD_CSS), picked
+      // by a hash of the child session id so a subagent keeps its colour wherever it appears. No
+      // red or error tone: a colour never reads as a status.
+      const CARD_TONES = 8;
+
+      
+
+      // ---- facts of one run ----------------------------------------------------------------
+
+      const cardText = (value) => (typeof value === 'string' ? value : '');
+
+      // The engine's run id: the node's `id` (String(runId) in workflow-definition.ts), else its key.
+      function cardRunId(node) {
+        if (!node || typeof node !== 'object') return '';
+        if (typeof node.id === 'string' && node.id) return node.id;
+        return typeof node.key === 'string' ? node.key : '';
+      }
+
+      // The status of a phase from its members; a phase without members follows the run.
+      function cardPhaseStatus(members, run, isLast, closed) {
+        if (members.some((member) => member.status === 'failed')) return 'failed';
+        if (members.some((member) => member.status === 'running')) return 'running';
+        if (members.some((member) => member.status === 'cancelled' || member.status === 'interrupted')) return 'stopped';
+        if (members.length) return 'completed';
+        if (run.status === 'running') return closed ? 'completed' : 'pending';
+        if (run.status === 'completed' || !isLast) return 'completed';
+        return run.status === 'failed' ? 'failed' : 'stopped';
+      }
+
+      function cardPhases(nodePhases, timelinePhases, looseAgents, run) {
+        const entries = new Map();
+        const bucket = (title) => {
+          const id = title === null ? null : 'p:' + title;
+          let entry = entries.get(id);
+          if (!entry) {
+            entry = { key: title === null ? '\u0000' : id, title, startedAt: '', endedAt: '', members: new Map() };
+            entries.set(id, entry);
+          }
+          return entry;
+        };
+        // A member seen by both sources: the node's status is the durable one (it alone knows
+        // `interrupted`), except that a member the Host saw settle is settled even before the
+        // Session log catches up; a label or child id one of them lacks comes from the other.
+        const put = (entry, member) => {
+          const prev = entry.members.get(member.seq);
+          if (!prev) {
+            entry.members.set(member.seq, { ...member });
+            return;
+          }
+          const settled = prev.status !== 'running' && member.status === 'running';
+          entry.members.set(member.seq, { ...prev, ...member, status: settled ? prev.status : member.status, label: member.label || prev.label, childId: member.childId || prev.childId });
+        };
+        const fromTimeline = (agent) => ({
+          seq: agent.seq,
+          label: cardText(agent.label),
+          childId: cardText(agent.childId),
+          status: agent.status,
+          startedAt: cardText(agent.startedAt),
+          endedAt: cardText(agent.endedAt),
+          detail: cardText(agent.detail),
+        });
+        for (const phase of timelinePhases) {
+          if (!phase || typeof phase !== 'object') continue;
+          const entry = bucket(cardText(phase.title));
+          entry.startedAt = entry.startedAt || cardText(phase.startedAt);
+          entry.endedAt = entry.endedAt || cardText(phase.endedAt);
+          for (const agent of Array.isArray(phase.agents) ? phase.agents : []) put(entry, fromTimeline(agent));
+        }
+        if (looseAgents.length) {
+          const loose = bucket(null);
+          for (const agent of looseAgents) put(loose, fromTimeline(agent));
+        }
+        for (const phase of nodePhases) {
+          if (!phase || typeof phase !== 'object') continue;
+          const entry = bucket(phase.phase === null || phase.phase === undefined ? null : String(phase.phase));
+          for (const member of Array.isArray(phase.members) ? phase.members : []) {
+            put(entry, { seq: member.seq, label: cardText(member.label), childId: cardText(member.childId), status: member.status });
+          }
+        }
+        const kept = [...entries.values()].filter((entry) => entry.title !== null || entry.members.size > 0);
+        return kept.map((entry, index) => {
+          const members = [...entry.members.values()].sort((left, right) => Number(left.seq) - Number(right.seq));
+          return {
+            key: entry.key,
+            title: entry.title,
+            startedAt: entry.startedAt,
+            endedAt: entry.endedAt,
+            members,
+            total: members.length,
+            settled: members.filter((member) => member.status !== 'running').length,
+            status: cardPhaseStatus(members, run, index === kept.length - 1, Boolean(entry.endedAt)),
+          };
+        });
+      }
+
+      // One run as the card shows it: the node's facts, completed by the timeline when the Host
+      // still has it (it lives in memory, so most old runs answer not_found and stand alone).
+      function cardRun(data, live) {
+        const has = Boolean(live) && typeof live === 'object';
+        const nodeStatus = data && CARD_STATUS_KEY[data.status] ? data.status : 'running';
+        // The Host hears the engine before the Session log reaches the browser: an ended timeline wins.
+        const status = has && CARD_ENDING.has(live.status) ? live.status : nodeStatus;
+        const run = {
+          status,
+          name: cardText(data && data.name) || (has ? cardText(live.name) : ''),
+          startedAt: has ? cardText(live.startedAt) : '',
+          endedAt: has ? cardText(live.endedAt) : '',
+          log: has && Array.isArray(live.log) ? live.log.filter((line) => line && typeof line.message === 'string') : [],
+        };
+        run.phases = cardPhases(
+          data && Array.isArray(data.phases) ? data.phases : [],
+          has && Array.isArray(live.phases) ? live.phases : [],
+          has && Array.isArray(live.agents) ? live.agents : [],
+          run,
+        );
+        run.agents = run.phases.reduce((count, phase) => count + phase.members.length, 0);
+        return run;
+      }
+
+      const cardPhaseLabel = (phase, t) => (phase.title === null ? t('card.phase.unassigned') : phase.title === '' ? t('card.phase.empty') : phase.title);
+      const cardStatusLabel = (status, t) => t(CARD_STATUS_KEY[status] || 'card.status.running');
+      const cardProjections = (sessions) => (sessions && typeof sessions.projectionsBySession === 'object' && sessions.projectionsBySession !== null ? sessions.projectionsBySession : CARD_EMPTY);
+      // The Session's own folder, from the Session list: the fallback for the owner prop `cwd`.
+      const cardSessionCwd = (sessions, sessionId) => (sessions && sessions.byId && sessions.byId[sessionId] ? cardText(sessions.byId[sessionId].cwd) : '');
+
+      function cardCounts(run, t) {
+        const phases = run.phases.length === 1 ? t('card.count.phaseOne') : t('card.count.phases', { count: run.phases.length });
+        const agents = run.agents === 1 ? t('card.count.agentOne') : t('card.count.agents', { count: run.agents });
+        return phases + ' \u00b7 ' + agents;
+      }
+
+      // A fixed colour per subagent: by child session id, else by its seq (CONTRACT §6.1).
+      // Answers the tone index of .dwf-rc-avatar[data-tone].
+      function cardAvatar(member) {
+        const key = member.childId ? 'c:' + member.childId : 's:' + String(member.seq);
+        let hash = 2166136261;
+        for (let index = 0; index < key.length; index += 1) {
+          hash ^= key.charCodeAt(index);
+          hash = Math.imul(hash, 16777619);
+        }
+        return (hash >>> 0) % CARD_TONES;
+      }
+
+      // Stop-watch text: m:ss, or h:mm:ss from an hour up.
+      function cardDuration(ms) {
+        const total = Math.max(0, Math.floor(ms / 1000));
+        const pad = (value) => (value < 10 ? '0' : '') + value;
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        return hours ? hours + ':' + pad(minutes) + ':' + pad(total % 60) : minutes + ':' + pad(total % 60);
+      }
+
+      const cardClocks = new Map();
+      function cardClock(iso, lang) {
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return '';
+        let formatter = cardClocks.get(lang);
+        if (!formatter) {
+          formatter = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+          cardClocks.set(lang, formatter);
+        }
+        return formatter.format(new Date(ms));
+      }
+
+      // ---- glyphs and small parts ----------------------------------------------------------
+
+      const CARD_GLYPH = {
+        chevron: (props) => glyph(props, h('path', { d: 'M4 6l4 4 4-4' })),
+        check: (props) => glyph(props, h('path', { d: 'M3.5 8.5l3 3 6-7' })),
+        cross: (props) => glyph(props, h('path', { d: 'M5 5l6 6M11 5l-6 6' })),
+        stop: (props) => glyph(props, h('rect', { x: 4, y: 4, width: 8, height: 8, rx: 1.5, fill: 'currentColor', stroke: 'none' })),
+        close: (props) => glyph(props, h('path', { d: 'M4 4l8 8M12 4l-8 8' })),
+        open: (props) => glyph(props, h('path', { d: 'M6.5 3.5h-3v9h9v-3' }), h('path', { d: 'M9.5 2.5h4v4M13.5 2.5l-6 6' })),
+        script: (props) => glyph(props, h('path', { d: 'M4.5 2.5h5.5l2.5 2.5v8a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5z' }), h('path', { d: 'M6 8.5h4M6 10.5h4' })),
+      };
+
+      // The mark of a status, at the caller's colour (running spins).
+      function cardStateIcon(status) {
+        if (status === 'completed') return CARD_GLYPH.check({});
+        if (status === 'failed') return CARD_GLYPH.cross({});
+        if (status === 'cancelled' || status === 'interrupted' || status === 'stopped') return CARD_GLYPH.stop({});
+        if (status === 'running') return h('span', { className: 'dwf-spinner dwf-rc-spinner', 'aria-hidden': true });
+        return null;
+      }
+
+      function cardFacts(pairs) {
+        const rows = [];
+        for (const [label, value] of pairs) {
+          if (!value) continue;
+          rows.push(h('dt', { key: 'l' + rows.length }, label), h('dd', { key: 'v' + rows.length }, value));
+        }
+        return rows.length ? h('dl', { className: 'dwf-rc-facts' }, rows) : null;
+      }
+
+      // ---- the card ------------------------------------------------------------------------
+
+      function PhaseTrack({ phases, filter, onPick, t }) {
+        if (!phases.length) return h('p', { className: 'dwf-rc-empty' }, t('card.track.empty'));
+        const rows = [];
+        phases.forEach((phase, index) => {
+          // The track is green up to and through every phase that settled cleanly.
+          const reached = index > 0 && phases[index - 1].status === 'completed';
+          if (index) rows.push(h('span', { key: 'link' + index, className: 'dwf-rc-link', 'data-done': reached ? '' : undefined, 'aria-hidden': true }));
+          const mark = phase.status === 'completed' ? CARD_GLYPH.check({ width: 10, height: 10, strokeWidth: 2.25 })
+            : phase.status === 'failed' ? CARD_GLYPH.cross({ width: 10, height: 10, strokeWidth: 2.25 })
+              : phase.status === 'stopped' ? CARD_GLYPH.stop({ width: 10, height: 10 }) : null;
+          const progress = t('card.phase.progress', { settled: phase.settled, total: phase.total });
+          rows.push(h('button', {
+            key: phase.key,
+            type: 'button',
+            className: 'dwf-rc-phase',
+            'data-status': phase.status,
+            'data-reach': reached ? '' : undefined,
+            'aria-pressed': filter === phase.key,
+            'aria-label': cardPhaseLabel(phase, t) + ', ' + cardStatusLabel(phase.status, t) + ', ' + progress,
+            title: t('card.track.filter'),
+            onClick: () => onPick(phase.key),
+          },
+          h('span', { className: 'dwf-rc-phase-dot' }, h('span', { className: 'dwf-rc-dot' }, mark)),
+          h('span', { className: 'dwf-rc-phase-name' }, cardPhaseLabel(phase, t)),
+          h('span', { className: 'dwf-rc-phase-count' }, progress)));
+        });
+        return h('div', { className: 'dwf-rc-track', role: 'group', 'aria-label': t('card.track.label') }, rows);
+      }
+
+      function AgentChip({ member, selected, stopping, canStop, onPick, onStop, t }) {
+        const name = member.label || t('card.agent.unnamed');
+        const state = cardStatusLabel(member.status, t);
+        return h('span', { className: 'dwf-rc-chip-wrap', 'data-status': member.status, 'data-selected': selected ? '' : undefined },
+          h('button', { type: 'button', className: 'dwf-rc-chip', 'aria-pressed': selected, title: name + ' \u00b7 ' + state, onClick: onPick },
+            h('span', { className: 'dwf-rc-avatar', 'data-tone': cardAvatar(member), 'aria-hidden': true }),
+            h('span', { className: 'dwf-rc-chip-name' }, name),
+            h('span', { className: 'dwf-rc-chip-state' }, cardStateIcon(member.status))),
+          canStop && member.status === 'running' && member.childId
+            ? h('button', {
+              type: 'button', className: 'dwf-rc-stop', 'aria-busy': stopping, disabled: stopping,
+              'aria-label': t('card.agent.stopFor', { name }), title: t('card.agent.stop'), onClick: onStop,
+            }, CARD_GLYPH.stop({ width: 12, height: 12 }))
+            : null);
+      }
+
+      function AgentPanel({ member, phase, now, lang, canOpen, canStop, stopping, openError, onOpen, onStop, onClose, t }) {
+        const name = member.label || t('card.agent.unnamed');
+        const start = Date.parse(member.startedAt || '');
+        const end = Date.parse(member.endedAt || '');
+        const duration = Number.isFinite(start)
+          ? cardDuration((member.status === 'running' || !Number.isFinite(end) ? now : end) - start)
+          : '';
+        return h('div', { className: 'dwf-rc-panel', role: 'region', 'aria-label': t('card.agent.detailFor', { name }) },
+          h('div', { className: 'dwf-rc-panel-head' },
+            h('span', { className: 'dwf-rc-avatar dwf-rc-avatar--large', 'data-tone': cardAvatar(member), 'aria-hidden': true }),
+            h('span', { className: 'dwf-rc-panel-title' }, name),
+            h('span', { className: 'dwf-rc-panel-state' }, cardStateIcon(member.status), cardStatusLabel(member.status, t)),
+            h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: onClose }, CARD_GLYPH.close({ width: 12, height: 12 }))),
+          cardFacts([
+            [t('card.agent.phase'), phase ? cardPhaseLabel(phase, t) : t('card.phase.unassigned')],
+            [t('card.agent.status'), cardStatusLabel(member.status, t)],
+            [t('card.agent.started'), Number.isFinite(start) ? stamp(member.startedAt, lang) : ''],
+            [t('card.agent.duration'), duration && member.status === 'running' ? t('card.agent.runningFor', { duration }) : duration],
+            [t('card.agent.result'), member.detail || ''],
+          ]),
+          member.childId || (canStop && member.status === 'running') || openError
+            ? h('div', { className: 'dwf-rc-actions' },
+              member.childId && canOpen
+                ? h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', onClick: onOpen }, CARD_GLYPH.open({ width: 12, height: 12 }), t('card.agent.open'))
+                : null,
+              member.childId && !canOpen ? h('span', { className: 'dwf-rc-note' }, t('card.agent.session', { id: member.childId })) : null,
+              canStop && member.status === 'running' && member.childId
+                ? h('button', {
+                  type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', 'aria-busy': stopping, disabled: stopping, onClick: onStop,
+                }, CARD_GLYPH.stop({ width: 12, height: 12 }), stopping ? t('card.agent.stopping') : t('card.agent.stop'))
+                : null,
+              openError ? h('span', { className: 'dwf-rc-alert', role: 'alert' }, openError) : null)
+            : null);
+      }
+
+      // The run's log() lines, with the saved workflow's source when its name still resolves.
+      function ScriptPanel({ run, timeline, cwd, now, t, getLang, onClose }) {
+        const name = run.name;
+        const canLoad = Boolean(cwd && name);
+        const source = useResource((signal) => api.get(cwd, name, undefined, signal), { enabled: canLoad, key: canLoad ? cwd + '\n' + name : null });
+        const [showSource, setShowSource] = useState(false);
+        const lang = getLang();
+        const missing = timeline.status === 'error' && !timeline.data;
+        const notFound = missing && timeline.error && timeline.error.code === 'not_found';
+        const script = source.status === 'ready' && source.data && typeof source.data.script === 'string' ? source.data.script : '';
+        const start = Date.parse(run.startedAt || '');
+        const end = Date.parse(run.endedAt || '');
+        return h('div', { className: 'dwf-rc-panel', role: 'region', 'aria-label': t('card.script.log') },
+          h('div', { className: 'dwf-rc-panel-head' },
+            h('span', { className: 'dwf-rc-panel-icon' }, CARD_GLYPH.script({})),
+            h('span', { className: 'dwf-rc-panel-title' }, t('card.script.log')),
+            h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: onClose }, CARD_GLYPH.close({ width: 12, height: 12 }))),
+          cardFacts([
+            [t('card.run.started'), Number.isFinite(start) ? stamp(run.startedAt, lang) : ''],
+            [t('card.run.duration'), Number.isFinite(start)
+              ? (run.status === 'running' ? t('card.agent.runningFor', { duration: cardDuration(now - start) }) : cardDuration((Number.isFinite(end) ? end : now) - start))
+              : ''],
+          ]),
+          missing && !notFound
+            ? h('p', { className: 'dwf-rc-error', role: 'alert' },
+              t('card.script.failed', { message: errorText(timeline.error, t) }),
+              h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--ghost', onClick: timeline.retry }, t('card.retry')))
+            : null,
+          notFound ? h('p', { className: 'dwf-rc-note' }, t('card.script.noTimeline')) : null,
+          !missing && !run.log.length
+            ? h('p', { className: 'dwf-rc-note' }, timeline.status === 'loading' ? h('span', { className: 'dwf-spinner', 'aria-hidden': true }) : t('card.script.logEmpty'))
+            : null,
+          run.log.length
+            ? h('ol', { className: 'dwf-rc-log' }, run.log.map((line, index) => h('li', { key: index }, h('span', { className: 'dwf-rc-log-time' }, cardClock(line.t, lang)), line.message)))
+            : null,
+          script
+            ? h(React.Fragment, { key: 'source' },
+              h('div', { className: 'dwf-rc-source-head' },
+                h('span', { className: 'dwf-rc-panel-title' }, t('card.script.for', { name })),
+                h('span', null, t('card.script.lines', { count: script.split('\n').length })),
+                h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--ghost', 'aria-expanded': showSource, onClick: () => setShowSource((value) => !value) }, showSource ? t('card.script.hide') : t('card.script.show'))),
+              showSource ? h('pre', { className: 'dwf-rc-source', 'aria-label': t('card.script.source') }, script) : null)
+            : null,
+          source.status === 'error' && !(source.error && source.error.code === 'not_found')
+            ? h('p', { className: 'dwf-rc-error', role: 'alert' },
+              t('card.script.sourceFailed', { message: errorText(source.error, t) }),
+              h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--ghost', onClick: source.retry }, t('card.retry')))
+            : null);
+      }
+
+      function WorkflowRunCard(props) {
+        const node = props.node;
+        const data = node && typeof node === 'object' && node.data && typeof node.data === 'object' ? node.data : null;
+        if (!data) return null;
+        // One state per run: a node that turns into another run remounts.
+        return h(RunCardBody, { ...props, key: cardRunId(node) || node.key || 'run' });
+      }
+
+      function RunCardBody(props) {
+        const { node, sessionId, t, memory, stopState, stopSubagent, openSession, getLang } = props;
+        const data = node.data;
+        const runId = cardRunId(node);
+        const useSessions = typeof props.useSessions === 'function' ? props.useSessions : null;
+        const projections = useSessions ? useSessions(cardProjections) : CARD_EMPTY;
+        // The saved workflow is read for the Session's folder: the owner prop `cwd` when the Chat
+        // flow passes it, else what the Session list knows about this Session.
+        const sessionCwd = useSessions ? useSessions((sessions) => cardSessionCwd(sessions, sessionId)) : '';
+        const canStop = stopState ? React.useSyncExternalStore(stopState.subscribe, stopState.getSnapshot) : false;
+        // The Host's timeline for this run: node facts alone while it loads, or for good after a 404.
+        const timeline = useResource((signal) => api.timeline(runId, signal), { enabled: Boolean(runId), key: runId });
+        const live = timeline.data && typeof timeline.data === 'object' ? timeline.data : null;
+        const run = useMemo(() => cardRun(data, live), [data, live]);
+        const running = run.status === 'running';
+        const visible = useDocumentVisible();
+        const now = useTick(running ? CARD_TICK_MS : null);
+        const lang = typeof getLang === 'function' ? getLang() : 'en';
+        const bodyId = React.useId();
+        // Every two seconds while the run is live, and once more when it ends.
+        const wasRunning = useRef(running);
+        const retry = timeline.retry;
+        useEffect(() => {
+          if (wasRunning.current && !running) retry();
+          wasRunning.current = running;
+        }, [running, retry]);
+        useInterval(running && visible ? CARD_POLL_MS : null, retry);
+
+        // Expanded while running by default; afterwards the user's choice stands, and the choice
+        // is remembered for this node in this Session across remounts (CONTRACT §6.1).
+        const memoryKey = String(sessionId || '') + '\n' + runId;
+        const [openState, setOpenState] = useState(() => memory.get(memoryKey) || { open: running, chosen: false });
+        const toggleOpen = useCallback(() => {
+          setOpenState((prev) => {
+            const next = { open: !prev.open, chosen: true };
+            memory.set(memoryKey, next);
+            return next;
+          });
+        }, [memoryKey]);
+        const [panel, setPanel] = useState(null); // null | 'script' | the seq of a member
+        const [filter, setFilter] = useState(null); // the key of the one phase whose members are shown
+        const pick = useCallback((value) => setPanel((prev) => (prev === value ? null : value)), []);
+        const pickPhase = useCallback((key) => {
+          setFilter((prev) => (prev === key ? null : key));
+          setPanel(null);
+        }, []);
+        const activeFilter = run.phases.some((phase) => phase.key === filter) ? filter : null;
+
+        // ---- stopping and opening --------------------------------------------------------
+        const alive = useRef(true);
+        useEffect(() => {
+          alive.current = true;
+          return () => { alive.current = false; };
+        }, []);
+        const [stopping, setStopping] = useState(() => new Set());
+        const [stopErrors, setStopErrors] = useState(() => new Map());
+        const [openError, setOpenError] = useState('');
+        const members = useMemo(() => run.phases.flatMap((phase) => phase.members), [run.phases]);
+        // A member that settles drops its pending stop and its failure message.
+        useEffect(() => {
+          const liveSeqs = new Set(members.filter((member) => member.status === 'running').map((member) => member.seq));
+          setStopping((prev) => ([...prev].every((seq) => liveSeqs.has(seq)) ? prev : new Set([...prev].filter((seq) => liveSeqs.has(seq)))));
+          setStopErrors((prev) => ([...prev.keys()].every((seq) => liveSeqs.has(seq)) ? prev : new Map([...prev].filter(([seq]) => liveSeqs.has(seq)))));
+        }, [members]);
+        const stop = useCallback(async (member) => {
+          const seq = member.seq;
+          setStopping((prev) => new Set(prev).add(seq));
+          const attempt = async () => {
+            try {
+              return await stopSubagent(sessionId, member.childId);
+            } catch (error) {
+              return { ok: false, message: error && error.message ? error.message : '' };
+            }
+          };
+          // CONTRACT §6.1: a stop that fails is retried once before it is reported.
+          let result = await attempt();
+          if (!result || result.ok !== true) result = await attempt();
+          if (!alive.current) return;
+          setStopping((prev) => { const next = new Set(prev); next.delete(seq); return next; });
+          if (!result || result.ok !== true) {
+            setStopErrors((prev) => new Map(prev).set(seq, (result && result.message) || t('card.agent.stopUnknown')));
+          }
+        }, [stopSubagent, sessionId, t]);
+        const openChild = useCallback((member) => {
+          if (typeof openSession !== 'function') return;
+          // The official panel navigates with the child's subagent mode when the Session list knows it.
+          const identity = projections[member.childId] && projections[member.childId].values && projections[member.childId].values.subagent;
+          let result;
+          try {
+            result = openSession({ parentSessionId: sessionId, childSessionId: member.childId, mode: identity && typeof identity.mode === 'string' ? identity.mode : 'unknown' });
+          } catch (error) {
+            result = { ok: false, error };
+          }
+          setOpenError(result && result.ok ? '' : t('card.agent.openFailed', { message: result && result.error && result.error.message ? result.error.message : t('card.agent.stopUnknown') }));
+        }, [openSession, projections, sessionId, t]);
+        const dismissStopError = useCallback((seq) => setStopErrors((prev) => {
+          if (!prev.has(seq)) return prev;
+          const next = new Map(prev);
+          next.delete(seq);
+          return next;
+        }), []);
+        const closePanel = useCallback(() => { setPanel(null); setOpenError(''); }, []);
+        // Opening a child session needs the workspace service; without it the card shows the id only.
+        const canOpen = typeof openSession === 'function' && (typeof props.canOpenSession !== 'function' || props.canOpenSession() !== false);
+
+        // ---- what is on display ----------------------------------------------------------
+        const all = members;
+        const shown = activeFilter === null ? all : (run.phases.find((phase) => phase.key === activeFilter) || { members: [] }).members;
+        const selected = typeof panel === 'number' ? all.find((member) => member.seq === panel) || null : null;
+        const selectedPhase = selected ? run.phases.find((phase) => phase.members.some((member) => member.seq === selected.seq)) || null : null;
+        const nameOf = (seq) => {
+          const member = all.find((item) => item.seq === seq);
+          return (member && member.label) || t('card.agent.unnamed');
+        };
+        const open = Boolean(openState.open);
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return;
+          if (panel !== null) { setPanel(null); event.preventDefault(); return; }
+          if (activeFilter !== null) { setFilter(null); event.preventDefault(); }
+        };
+
+        return h('section', { className: 'dwf-rc', 'data-run-status': run.status, 'data-dwf-run': runId || undefined, 'aria-label': t('card.run.label', { name: run.name }), onKeyDown },
+          h('div', { className: 'dwf-rc-head' },
+            h('span', { className: 'dwf-rc-status-icon' }, cardStateIcon(run.status)),
+            h('span', { className: 'dwf-rc-status' }, cardStatusLabel(run.status, t)),
+            h('span', { className: 'dwf-rc-name', title: run.name }, run.name),
+            h('span', { className: 'dwf-rc-counts' }, cardCounts(run, t)),
+            h('button', {
+              type: 'button', className: 'dwf-rc-toggle', 'aria-expanded': open, 'aria-controls': open ? bodyId : undefined,
+              'aria-label': open ? t('card.collapse') : t('card.expand'), onClick: toggleOpen,
+            }, CARD_GLYPH.chevron({ className: 'dwf-rc-chevron' }))),
+          open
+            ? h('div', { className: 'dwf-rc-body', id: bodyId },
+              h(PhaseTrack, { phases: run.phases, filter: activeFilter, onPick: pickPhase, t }),
+              h('div', { className: 'dwf-rc-agents', role: 'group', 'aria-label': t('card.agents.label') },
+                h('span', { className: 'dwf-rc-chip-wrap', 'data-selected': panel === 'script' ? '' : undefined },
+                  h('button', { type: 'button', className: 'dwf-rc-chip', 'aria-pressed': panel === 'script', onClick: () => pick('script') },
+                    h('span', { className: 'dwf-rc-chip-icon' }, CARD_GLYPH.script({ width: 12, height: 12 })),
+                    h('span', { className: 'dwf-rc-chip-name' }, t('card.script.label')))),
+                shown.map((member) => h(AgentChip, {
+                  key: member.seq, member, t,
+                  selected: panel === member.seq, stopping: stopping.has(member.seq), canStop,
+                  onPick: () => pick(member.seq), onStop: () => stop(member),
+                })),
+                activeFilter !== null ? h('button', { type: 'button', className: 'dwf-rc-clear', onClick: () => setFilter(null) }, t('card.track.clear')) : null,
+                [...stopErrors].map(([seq, message]) => h('p', { key: seq, className: 'dwf-rc-alert', role: 'alert' },
+                  h('span', { className: 'dwf-rc-alert-text' }, t('card.agent.stopFailed', { name: nameOf(seq), message })),
+                  h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => dismissStopError(seq) }, CARD_GLYPH.close({ width: 12, height: 12 })))),
+              ),
+              panel === 'script' ? h(ScriptPanel, { run, timeline, cwd: props.cwd || sessionCwd, now, t, getLang, onClose: closePanel }) : null,
+              selected ? h(AgentPanel, {
+                key: selected.seq, member: selected, phase: selectedPhase, now, lang, t,
+                canOpen, canStop, stopping: stopping.has(selected.seq), openError,
+                onOpen: () => openChild(selected), onStop: () => stop(selected), onClose: closePanel,
+              }) : null)
+            : null);
+      }
+
+      // A render that throws gives the seat back to the official node instead of an empty row.
+      class RunCardBoundary extends React.Component {
+        constructor(props) {
+          super(props);
+          this.state = { failed: false };
+        }
+
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+
+        componentDidCatch(error) {
+          this.props.abdicate(error);
+        }
+
+        render() {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+
+      // Registers the card. Nothing is registered (and the official node stays) when the slot
+      // cannot be taken; a card that fails to render withdraws the same way.
+      function installRunCard(ctx, deps) {
+        const services = { remote: undefined };
+        const listeners = new Set();
+        const stopState = {
+          getSnapshot: () => Boolean(services.remote && services.remote.subagents
+            && (typeof services.remote.subagents.interruptByUser === 'function' || typeof services.remote.subagents.interruptByParent === 'function')),
+          subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+        };
+        let releaseRemote = () => {};
+        if (typeof ctx.inject === 'function') {
+          // `remote` is optional: without it the cards simply offer no Stop button.
+          releaseRemote = ctx.inject(['remote'], (scope) => {
+            services.remote = scope.remote;
+            for (const listener of [...listeners]) listener();
+            return () => {
+              services.remote = undefined;
+              for (const listener of [...listeners]) listener();
+            };
+          }) || releaseRemote;
+        }
+        // Stop one running subagent of this run. Never throws; answers `{ ok: true }` or `{ ok: false, message }`.
+        const stopSubagent = async (sessionId, childId) => {
+          const subagents = services.remote && services.remote.subagents;
+          let result = null;
+          try {
+            // DSH 0.2.2-rc.5 answers `{ accepted: true }`; earlier Hosts only know interruptByParent.
+            if (subagents && typeof subagents.interruptByUser === 'function') result = await subagents.interruptByUser(childId);
+            else if (subagents && typeof subagents.interruptByParent === 'function') result = await subagents.interruptByParent(childId, sessionId, 'continuable');
+            else return { ok: false, message: '' };
+          } catch (error) {
+            return { ok: false, message: error && error.message ? error.message : '' };
+          }
+          if (result && result.ok !== false && result.accepted !== false) return { ok: true };
+          return { ok: false, message: result && result.message ? String(result.message) : (result && result.error && result.error.message) || '' };
+        };
+        const memory = new Map(); // node -> the user's expand choice, for the life of the page
+        const inject = () => ({
+          memory,
+          stopState,
+          stopSubagent,
+          openSession: deps.openSession,
+          canOpenSession: deps.canOpenSession,
+          getLang: () => (ctx.locale && typeof ctx.locale.getLocale === 'function' && ctx.locale.getLocale().active) || 'en',
+        });
+        let dispose = null;
+        let abdicated = false;
+        const abdicate = (error) => {
+          if (abdicated) return;
+          abdicated = true;
+          console.warn('[' + PLUGIN_ID + '] workflow run card failed; the official node takes over', error);
+          if (dispose) dispose();
+          dispose = null;
+        };
+        try {
+          dispose = ctx.slots.inject(CARD_SLOT, () => ctx.slots.register(
+            { name: CARD_SLOT, key: CARD_KEY, priority: CARD_PRIORITY, locale: NS, inject },
+            (props) => h(RunCardBoundary, { abdicate }, h(WorkflowRunCard, props)),
+          ));
+        } catch (error) {
+          // The slot is gone or refuses the key: nothing is registered and the official node stays.
+          console.warn('[' + PLUGIN_ID + '] ' + CARD_SLOT + ' is not available for the workflow run card', error);
+          releaseRemote();
+          return undefined;
+        }
+        return () => {
+          if (dispose) dispose();
+          releaseRemote();
+        };
+      }
+      // @@end-card-section@@
+
+      // @@timeline-section@@
+      // ------------------------------------------------------------------
+      // Run timeline: what the detail area shows while one run of the history is
+      // open (CONTRACT §4 `timeline`). A header with the facts of the run, one section
+      // per phase with a row per sub-agent on a connecting line, then the script log.
+      // The payload is read defensively: a malformed one may leave the arrays out.
+      // ------------------------------------------------------------------
+      const TIMELINE_LOG_LINES = 50; // lines shown before "show all" (the Host keeps at most 200)
+      const DURATION_KEY = {
+        seconds: 'timeline.duration.seconds',
+        minutes: 'timeline.duration.minutes',
+        hours: 'timeline.duration.hours',
+        days: 'timeline.duration.days',
+      };
+
+      // A span of time in words, in the two units that matter for its size.
+      function durationText(ms, t) {
+        if (!Number.isFinite(ms)) return '';
+        const seconds = Math.max(0, Math.floor(ms / 1000));
+        if (seconds < 60) return t(DURATION_KEY.seconds, { s: seconds });
+        if (seconds < 3600) return t(DURATION_KEY.minutes, { m: Math.floor(seconds / 60), s: seconds % 60 });
+        if (seconds < 86400) return t(DURATION_KEY.hours, { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
+        return t(DURATION_KEY.days, { d: Math.floor(seconds / 86400), h: Math.floor((seconds % 86400) / 3600) });
+      }
+
+      // How long a step took, or how long it has been running: an open step of a running
+      // run counts on from `now`.
+      function spanText(startedAt, endedAt, running, now, t) {
+        const start = Date.parse(startedAt);
+        if (!Number.isFinite(start)) return '';
+        if (endedAt) return durationText(Date.parse(endedAt) - start, t);
+        if (!running) return '';
+        const elapsed = durationText(now - start, t);
+        return elapsed ? t('timeline.runningFor', { duration: elapsed }) : '';
+      }
+
+      const clockFormatters = new Map();
+      // Time of day for a log line; the Host's own text when its stamp does not parse.
+      function clockText(iso, locale) {
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return typeof iso === 'string' ? iso : '';
+        let formatter = clockFormatters.get(locale);
+        if (!formatter) {
+          formatter = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+          clockFormatters.set(locale, formatter);
+        }
+        return formatter.format(new Date(ms));
+      }
+
+      // Only well-formed entries of an array, and an empty list for anything else.
+      const timelineRecords = (value) => (Array.isArray(value) ? value.filter((entry) => entry && typeof entry === 'object') : EMPTY);
+      const orderNumber = (value) => (value === undefined || value === null ? Infinity : Number(value));
+      const bySeq = (left, right) => (orderNumber(left.seq) - orderNumber(right.seq)) || 0;
+      const byStart = (left, right) => (orderNumber(Date.parse(left.startedAt)) - orderNumber(Date.parse(right.startedAt))) || 0;
+      // A phase closes with its own `endedAt`; one still open when the run ended takes the
+      // run's outcome, and while the run is going it is running.
+      const phaseStatus = (phase, runStatus) => (phase.endedAt ? 'completed' : STATUS_KEY[runStatus] && runStatus !== 'running' ? runStatus : 'running');
+      const timelineBackGlyph = () => glyph({}, h('path', { d: 'M9.5 3.5L5 8l4.5 4.5' }));
+
+      // The run-history row that opened a timeline goes away with the workflow detail, so
+      // when the detail comes back there is nothing left for the controller to focus. Find
+      // that row's button again (by the run's start time, the only mark the row carries)
+      // and focus it, once the detail is rendered.
+      function refocusHistoryRow(startedAt) {
+        if (!startedAt) return;
+        setTimeout(() => {
+          const stamps = Array.from(document.querySelectorAll('.dwf-runRow time'));
+          const stampNode = stamps.find((node) => node.dateTime === startedAt);
+          const link = stampNode && stampNode.closest('.dwf-runLink');
+          if (link) link.focus({ preventScroll: true });
+        }, 0);
+      }
+
+      function TimelineFacts({ run, data, now, t, locale, canOpen, onOpenSession }) {
+        // The timeline knows the run best; the history record stands in before it answers.
+        const source = data || run;
+        const args = compactJson(run && run.args);
+        const startedAt = source ? source.startedAt : undefined;
+        const started = startedAt ? stamp(startedAt, locale) : null;
+        const duration = source ? spanText(source.startedAt, source.endedAt, source.status === 'running', now, t) : '';
+        const sessionId = run && run.sessionId ? String(run.sessionId) : '';
+        return h('dl', { className: 'dwf-meta dwf-timelineFacts' },
+          h('dt', null, t('runs.args')),
+          h('dd', null, args ? h('code', { className: 'dwf-code', title: args }, args) : t('args.none')),
+          h('dt', null, t('timeline.started')),
+          h('dd', null, started ? h('time', { dateTime: startedAt }, started) : t('time.unknown')),
+          h('dt', null, t('timeline.duration')),
+          h('dd', null, duration || t('args.none')),
+          h('dt', null, t('runs.session')),
+          h('dd', null,
+            canOpen && sessionId
+              ? h(Button, { size: 'sm', variant: 'ghost', icon: Glyph.open(), onClick: () => onOpenSession(run) }, t('runs.open'))
+              : h('code', { className: 'dwf-code', title: canOpen ? undefined : t('runs.unavailable') }, sessionId || t('args.none'))));
+      }
+
+      // One sub-agent: a status dot on the connecting line, then its label, duration and result.
+      function TimelineNode({ node, now, t, canOpen, onOpenSession }) {
+        const status = STATUS_KEY[node.status] ? node.status : 'unknown';
+        const childId = typeof node.childId === 'string' ? node.childId : '';
+        const label = String(node.label ?? '');
+        // A node with a child Session is a link; without uiWorkspace the id is shown as text.
+        const linked = canOpen && childId !== '';
+        const span = spanText(node.startedAt, node.endedAt, node.status === 'running', now, t);
+        return h('li', { className: 'dwf-timelineNode' },
+          h('span', { className: cls('dwf-timelineRail', 'dwf-status--' + status), 'aria-hidden': true }, h('span', { className: 'dwf-dot' })),
+          h('div', { className: 'dwf-timelineNodeBody' },
+            h('div', { className: 'dwf-timelineNodeHead' },
+              linked
+                ? h('button', {
+                  type: 'button',
+                  className: 'dwf-timelineLink',
+                  title: childId,
+                  'aria-label': t('timeline.openChild', { label }),
+                  onClick: () => onOpenSession({ sessionId: childId }),
+                }, label)
+                : h('span', { className: 'dwf-timelineLabel' }, label),
+              childId !== '' && !linked ? h('code', { className: 'dwf-code' }, childId) : null,
+              span ? h('span', { className: 'dwf-timelineTime' }, span) : null),
+            node.detail ? h(RunSummary, { text: String(node.detail), t }) : null));
+      }
+
+      // One phase: its status, title and duration, then its sub-agents in `seq` order.
+      function TimelinePhase({ title, status, startedAt, endedAt, nodes, now, t, canOpen, onOpenSession }) {
+        return h('section', { className: 'dwf-timelinePhase', role: 'group', 'aria-label': title },
+          h('div', { className: 'dwf-timelinePhaseHead' },
+            status ? h(StatusBadge, { status, t }) : null,
+            h('h3', { className: 'dwf-timelinePhaseTitle', title }, title),
+            h('span', { className: 'dwf-timelineTime' }, spanText(startedAt, endedAt, status === 'running', now, t))),
+          nodes.length > 0 ? h('ol', { className: 'dwf-timelineNodes' },
+            nodes.map((node, index) => h(TimelineNode, { key: index + ':' + (node.seq ?? ''), node, now, t, canOpen, onOpenSession }))) : null);
+      }
+
+      // The script's log() output: the last lines by default, all of them on request.
+      function TimelineLog({ log, locale, t }) {
+        const [all, setAll] = useState(false);
+        const lines = all ? log : log.slice(-TIMELINE_LOG_LINES);
+        const more = log.length > TIMELINE_LOG_LINES;
+        return h('section', { className: 'dwf-section', 'aria-label': t('timeline.log.title') },
+          h('div', { className: 'dwf-timelineLogBar' },
+            h('h3', { className: 'dwf-sectionTitle' }, t('timeline.log.title'), log.length > 0 ? h('span', { className: 'dwf-count' }, String(log.length)) : null),
+            more ? h(Button, { size: 'sm', variant: 'ghost', 'aria-expanded': all, onClick: () => setAll((value) => !value) },
+              all ? t('timeline.log.showRecent', { count: TIMELINE_LOG_LINES }) : t('timeline.log.showAll', { count: log.length })) : null),
+          log.length === 0
+            ? h('p', { className: 'dwf-timelineMuted' }, t('timeline.log.empty'))
+            : h('div', { className: 'dwf-timelineLog' },
+              h('div', { className: 'dwf-timelineLogLines' },
+                lines.map((entry, index) => h('div', { key: index + ':' + entry.t, className: 'dwf-timelineLogLine' },
+                  h('time', { className: 'dwf-timelineLogTime', dateTime: entry.t || undefined }, clockText(entry.t, locale)),
+                  h('span', { className: 'dwf-timelineLogMessage' }, entry.message))))));
+      }
+
+      function RunTimeline({ t, locale, now, run, timeline, canOpen, onOpenSession, onClose, onKeyDown }) {
+        const panelRef = useRef(null);
+        useEffect(() => {
+          if (panelRef.current) panelRef.current.focus({ preventScroll: true });
+        }, []);
+        const data = timeline && timeline.data && typeof timeline.data === 'object' ? timeline.data : undefined;
+        const status = timeline ? timeline.status : 'idle';
+        const error = timeline ? timeline.error : undefined;
+        const retry = timeline ? timeline.retry : undefined;
+        // The Host keeps timelines in memory only: a run from before its last restart answers
+        // 404 not_found. That is an empty state, not a failure, so there is nothing to retry.
+        const missing = !data && status === 'error' && Boolean(error) && (error.status === 404 || error.code === 'not_found');
+        const name = (run && run.name) || (data && data.name) || '';
+        const close = () => {
+          const startedAt = run && run.startedAt;
+          onClose();
+          refocusHistoryRow(startedAt);
+        };
+        // Escape goes back to the workflow and no further; other keys stay with the page.
+        const handleKeyDown = (event) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+            return;
+          }
+          if (onKeyDown) onKeyDown(event);
+        };
+
+        let body;
+        if (!data) {
+          body = status !== 'error'
+            ? h(Loading, { label: t('timeline.loading') })
+            : missing
+              ? State({ icon: h(Blank, { size: 32 }), title: t('timeline.missing'), children: h('p', null, t('timeline.missing.hint')) })
+              : h(ErrorState, { title: t('timeline.error'), error, t, onRetry: retry });
+        } else {
+          const phases = timelineRecords(data.phases).sort(byStart);
+          const agents = timelineRecords(data.agents).sort(bySeq);
+          const log = timelineRecords(data.log).map((entry) => ({
+            t: typeof entry.t === 'string' ? entry.t : '',
+            message: entry.message === undefined || entry.message === null ? '' : String(entry.message),
+          }));
+          const step = { now, t, canOpen, onOpenSession };
+          const waiting = data.status === 'running' && phases.length === 0 && agents.length === 0;
+          body = [
+            error ? h(ErrorBox, { key: 'refreshError', title: t('timeline.error'), error, t, onRetry: retry, compact: true }) : null,
+            h('div', { key: 'phases' },
+              waiting ? h('p', { className: 'dwf-timelineMuted' }, t('timeline.waiting')) : null,
+              phases.map((phase, index) => h(TimelinePhase, {
+                key: index + ':' + (phase.key || ''),
+                title: phase.title || phase.key || '',
+                status: phaseStatus(phase, data.status),
+                startedAt: phase.startedAt,
+                endedAt: phase.endedAt,
+                nodes: timelineRecords(phase.agents).sort(bySeq),
+                ...step,
+              })),
+              agents.length > 0 ? h(TimelinePhase, { key: 'loose', title: t('timeline.unphased'), nodes: agents, ...step }) : null),
+            h(TimelineLog, { key: 'log', log, locale, t }),
+          ];
+        }
+        return h('aside', {
+          className: 'dwf-detail dwf-timeline',
+          role: 'region',
+          'aria-label': t('timeline.label'),
+          ref: panelRef,
+          tabIndex: -1,
+          'aria-busy': status === 'refreshing' || undefined,
+          onKeyDown: handleKeyDown,
+        },
+          h('div', { className: 'dwf-detailBar' },
+            h(Button, { variant: 'ghost', size: 'sm', className: 'dwf-timelineBack', icon: timelineBackGlyph(), onClick: close }, t('timeline.back')),
+            h('div', { className: 'dwf-detailName' },
+              h('h2', { title: name }, name),
+              data ? h(StatusBadge, { status: data.status, t }) : null)),
+          h('div', { className: 'dwf-detailScroll' },
+            run || data ? h(TimelineFacts, { key: 'facts', run, data, now, t, locale, canOpen, onOpenSession }) : null,
+            body));
+      }
+      // @@end-timeline-section@@
+      // @@sidebar-section@@
+      // ------------------------------------------------------------------
+      // The sidebar row of the Tasks page reads 自动化与工作流 / "Automations & Workflows": the
+      // Workflows tab lives on that page, and the name should say so. The label is the Host's,
+      // with no hook to change it, so this is a DOM integration with the discipline of the
+      // Tasks-page integrator above. SidebarRoot.tsx renders each panel as
+      //   div.panelEntry > button[type=button].panelRow[aria-label={label}] >
+      //     span.panelGlyph[aria-hidden=true] > svg   (the icon)
+      //     span.panelTitle {label}                    (wide sidebar only; the rail is the icon alone)
+      // and the class names are hashed at build time, so the row is found by structure: the
+      // button whose accessible name is the Tasks page title in the current UI language (the
+      // schedule.manager dictionary, the shipped spellings as fallbacks) and which carries the
+      // icon. Wide, the official title span is hidden through a marker, our title renders through
+      // a portal right after it and the accessible name follows; the rail is left alone.
+      // ------------------------------------------------------------------
+      const SIDEBAR_TITLES = ['自动化任务', 'Automation tasks']; // schedule.manager `title` as shipped
+      const SIDEBAR_HIDE = 'data-dwf-sidebar-hide'; // marks the official title span while ours is shown
+      const SIDEBAR_SLOT = 'data-dwf-sidebar-slot'; // our node, right after the official title span
+      const SIDEBAR_POLL_MS = 1000; // looks again for the row while there is none (the sidebar may mount late)
+
+      // Every spelling the Tasks page row may carry right now: the Host dictionary first.
+      function scheduleTitles(resolveTitle) {
+        let official = null;
+        if (typeof resolveTitle === 'function') {
+          try { official = resolveTitle(); } catch (error) { official = null; }
+        }
+        return new Set([official, ...SIDEBAR_TITLES].filter((title) => typeof title === 'string' && title !== ''));
+      }
+
+      // Imperative, idempotent edits to the sidebar row, for the resident SidebarLabel. `apply()`
+      // finds the row and, while it shows a title, hides the official one, keeps a slot node in
+      // place for our React portal and rewrites the accessible name; `release()` undoes exactly
+      // that and `dispose()` also stops watching. React never rewrites what it does not own, so
+      // the marker and the slot survive its in-place re-renders; a re-render that drops or
+      // rebuilds the title (wide and rail forms, a language switch, a remount) is caught by the
+      // observer on the list and applied again. `notify` runs one microtask after a change, so
+      // the row is set right before the frame paints.
+      function createSidebarIntegration(notify) {
+        let found = null; // { button, nav }: the row located last
+        let row = null; // { button, title, slot, had, value, mine }: what is relabelled, and what it was
+        let watched = null; // the nav the observer is on
+        let queued = false;
+        let disposed = false;
+        const schedule = () => {
+          if (queued || disposed) return;
+          queued = true;
+          Promise.resolve().then(() => { queued = false; if (!disposed) notify(); });
+        };
+        const observer = new MutationObserver(schedule);
+
+        function release() {
+          if (!row) return;
+          const { button, title, slot, had, value, mine } = row;
+          row = null;
+          if (slot && slot.parentNode) slot.parentNode.removeChild(slot);
+          if (title && title.hasAttribute(SIDEBAR_HIDE)) title.removeAttribute(SIDEBAR_HIDE);
+          // Only our own value is put back: one React wrote since (a language switch in the same
+          // commit as our unmount) is the Host's and stays.
+          if (button.getAttribute('aria-label') === mine) {
+            if (had) button.setAttribute('aria-label', value);
+            else button.removeAttribute('aria-label');
+          }
+        }
+
+        // The glyph is the first span child holding an svg; the title is the first span after it
+        // that is not ours (nothing, in the rail form). null when there is no glyph: not a row.
+        const parts = (button) => {
+          const children = Array.from(button.children);
+          const glyph = children.findIndex((child) => child.tagName === 'SPAN' && child.querySelector('svg'));
+          if (glyph === -1) return null;
+          const title = children.slice(glyph + 1).find((child) => child.tagName === 'SPAN' && !child.hasAttribute(SIDEBAR_SLOT)) || null;
+          return { title };
+        };
+
+        // A row we relabel keeps its identity through React's in-place re-renders although its
+        // accessible name is ours by now; any other row is known by the official title only.
+        function locate(titles) {
+          if (row && row.button.isConnected) {
+            const nav = row.button.closest('nav');
+            if (nav) return { button: row.button, nav, ...parts(row.button) };
+          }
+          for (const button of Array.from(document.querySelectorAll('button[aria-label]'))) {
+            if (!titles.has(button.getAttribute('aria-label'))) continue;
+            const nav = button.closest('nav');
+            const shape = parts(button);
+            if (nav && shape) return { button, nav, ...shape };
+          }
+          return null;
+        }
+
+        function watch(nav) {
+          if (watched === nav) return;
+          observer.disconnect();
+          watched = nav;
+          // The list re-renders often: its subtree, and the one attribute of theirs we follow.
+          observer.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] });
+        }
+
+        // Our node right after the official title; one that exists moves along with its portal.
+        function placeSlot(button, title) {
+          let node = Array.from(button.children).find((child) => child.hasAttribute(SIDEBAR_SLOT));
+          if (!node) {
+            node = document.createElement('span');
+            node.setAttribute(SIDEBAR_SLOT, '');
+          }
+          if (node !== title.nextElementSibling) button.insertBefore(node, title.nextSibling);
+          return node;
+        }
+
+        // Returns the state to show and report: { mode: integrated, slot }, { mode: narrow }
+        // (the rail shows the icon alone and the Host's tooltip names it) or { mode: missing }.
+        function apply({ label, titles }) {
+          if (disposed) return { mode: 'idle' };
+          const located = locate(titles);
+          if (!located) {
+            release();
+            found = null;
+            return { mode: 'missing', reason: 'no panel row titled ' + Array.from(titles).join(' / ') };
+          }
+          const { button, nav, title } = located;
+          found = located;
+          watch(nav);
+          if (!title) {
+            release();
+            return { mode: 'narrow' };
+          }
+          if (!row || row.button !== button) {
+            // First seen, or rebuilt by React: the accessible name on it right now is the Host's.
+            release();
+            const value = button.getAttribute('aria-label');
+            row = { button, title: null, slot: null, had: value !== null, value, mine: null };
+          } else if (titles.has(button.getAttribute('aria-label'))) {
+            row.value = button.getAttribute('aria-label'); // React rewrote it (a language switch): the new original
+          }
+          if (row.title && row.title !== title && row.title.hasAttribute(SIDEBAR_HIDE)) row.title.removeAttribute(SIDEBAR_HIDE);
+          row.title = title;
+          if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+          row.mine = label;
+          if (!title.hasAttribute(SIDEBAR_HIDE)) title.setAttribute(SIDEBAR_HIDE, '');
+          row.slot = placeSlot(button, title);
+          return { mode: 'integrated', slot: row.slot };
+        }
+
+        // Once a second while mounted: a list that mounts after we do, or is rebuilt elsewhere
+        // (an observer on the old one hears nothing of that).
+        function tick() {
+          if (found && found.button.isConnected) return;
+          schedule();
+        }
+
+        function dispose() {
+          disposed = true;
+          observer.disconnect();
+          watched = null;
+          release();
+          found = null;
+        }
+
+        return { apply, tick, dispose };
+      }
+
+      // Resident in `shell.overlay` and at work on every panel (the sidebar is visible
+      // everywhere). It holds the slot node our title renders into and reports what it sees
+      // through reportSidebar: integrated, narrow, missing, and idle once it unmounts.
+      function SidebarLabel(props) {
+        const t = props.t || identity;
+        const label = t('sidebar.title');
+        const [slot, setSlot] = useState(null); // the node our title renders into; null in the rail form
+        const integration = useRef(null);
+        const reported = useRef(''); // the last state sent to the diagnostics
+        // What the DOM work reads, always from the render on screen (a language switch re-renders us).
+        const latest = useRef({});
+        latest.current = { label, titles: scheduleTitles(props.officialTitle), report: typeof props.reportSidebar === 'function' ? props.reportSidebar : null };
+        const sync = useCallback(() => {
+          const current = latest.current;
+          const outcome = integration.current.apply(current);
+          const node = outcome.slot || null;
+          setSlot((prev) => (prev === node ? prev : node));
+          const state = outcome.mode + ' ' + (outcome.reason || '');
+          if (!current.report || reported.current === state) return;
+          reported.current = state;
+          current.report(outcome.mode, outcome.reason);
+        }, []);
+
+        useEffect(() => {
+          integration.current = createSidebarIntegration(sync);
+          const timer = setInterval(integration.current.tick, SIDEBAR_POLL_MS);
+          sync();
+          return () => {
+            clearInterval(timer);
+            integration.current.dispose();
+            integration.current = null;
+            reported.current = '';
+            if (latest.current.report) latest.current.report('idle', '');
+          };
+        }, [sync]);
+        // Our own copy may change without the Host touching the row (a dictionary reload).
+        useEffect(() => { if (integration.current) sync(); }, [label, sync]);
+
+        if (!slot) return null;
+        return ReactDOM.createPortal(h('span', { className: 'dwf-sidebar-title' }, label), slot);
+      }
+      // @@end-sidebar-section@@
       // Sidebar entry icon: the row owns the accessible label; this is the glyph at the size it asks for.
       function PanelIcon({ size = 16 }) {
         return flowGlyph({ width: size, height: size });
@@ -1827,10 +3211,18 @@ select.dwf-input{cursor:pointer}
             }
           };
 
+          // The workflow run card in the conversation timeline (CONTRACT §6.1; section spliced at
+          // its marker, nothing is registered without it). Optional services are its own business.
+          if (typeof installRunCard === 'function') {
+            ctx.effect(() => installRunCard(ctx, { openSession, canOpenSession }) || (() => {}), PLUGIN_ID + ': run card');
+          }
           // Which way the workflows surface is reachable: 'integrated' (a tab of the Tasks page),
           // 'standalone' (own sidebar entry, because the Tasks page header could not be found),
           // 'searching' or 'idle'. Readable through window.__dshWorkflows() for a live check.
-          const diagnostics = { mode: 'idle', reason: '' };
+          const diagnostics = { mode: 'idle', reason: '', sidebar: { mode: 'idle', reason: '' } };
+          const reportSidebar = (mode, reason) => {
+            diagnostics.sidebar = { mode, reason: reason || '' };
+          };
           let sidebarEntry = null;
           const onModeChange = (mode, reason) => {
             diagnostics.mode = mode;
@@ -1851,7 +3243,17 @@ select.dwf-input{cursor:pointer}
             ctx.effect(() => () => { delete window.__dshWorkflows; }, PLUGIN_ID + ': diagnostics');
           }
 
-          const inject = () => ({ api, openSession, canOpenSession, onModeChange });
+          // The sidebar label reads the Tasks page's own title through the Host's dictionary, so it
+          // finds the row whatever the UI language; null when that dictionary is not reachable.
+          const officialTitle = () => {
+            try {
+              const resolved = ctx.locale.bind('schedule.manager')('title');
+              return typeof resolved === 'string' && resolved && resolved !== 'title' ? resolved : null;
+            } catch (error) {
+              return null;
+            }
+          };
+          const inject = () => ({ api, openSession, canOpenSession, onModeChange, reportSidebar, officialTitle });
           // The standalone page stays registered as the fallback and for direct selection.
           ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: NS, inject }, WorkflowsPage));
           // The resident integrator; the overlay layer is always mounted and click-through.
@@ -1859,6 +3261,13 @@ select.dwf-input{cursor:pointer}
             { name: 'shell.overlay', id: PLUGIN_ID + '-integrator', order: 100, locale: NS, inject },
             SchedulesIntegrator,
           ));
+          // The sidebar row label (section spliced at the marker; nothing is registered without it).
+          if (typeof SidebarLabel === 'function') {
+            ctx.slots.inject('shell.overlay', () => ctx.slots.register(
+              { name: 'shell.overlay', id: PLUGIN_ID + '-sidebar', order: 101, locale: NS, inject },
+              SidebarLabel,
+            ));
+          }
         },
       };
     },

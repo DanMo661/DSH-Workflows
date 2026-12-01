@@ -149,7 +149,8 @@ const batch = await ctx.tools.execute({
 | `GET /api/dsh-workflows/list` | 查询串 `cwd` | `{ projectRoot, globalRoot, items: WorkflowInfo[] }` |
 | `GET /api/dsh-workflows/get` | 查询串 `cwd`、`name`、`scope` | `WorkflowInfo & { script }` |
 | `GET /api/dsh-workflows/runs` | 查询串 `name`（可选）、`limit`（默认 50，最大 200） | `{ items: RunRecord[] }`，新的在前 |
-| `POST /api/dsh-workflows/run` | `{ cwd, name, args, scope? }` | `{ ok, runId, jobId, sessionId }` |
+| `GET /api/dsh-workflows/timeline` | 查询串 `runId` | `Timeline`，见下；不认识的 `runId` 返回 `not_found` |
+| `POST /api/dsh-workflows/run` | `{ cwd, name, args, scope? }` | `{ ok, runId, jobId, sessionId }`，或者 `{ ok: true, handoff: true, sessionId }`（审批退路，见下） |
 | `POST /api/dsh-workflows/create` | `{ cwd, brief }` | `{ ok, sessionId }` |
 | `POST /api/dsh-workflows/delete` | `{ cwd, name, scope? }` | `{ ok, path, scope }` |
 | `POST /api/dsh-workflows/promote` | `{ cwd, name }` | `{ ok, path }` |
@@ -189,13 +190,39 @@ type RunRecord = {
 }
 ```
 
+```ts
+// 一次运行的实时时间线，照 ZCode 的工作流实例面板：按阶段分组，每个子智能体一个节点。
+type AgentNode = {
+  seq: number
+  label: string
+  childId?: string         // 子会话 id，有就可以在界面上跳过去
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  startedAt: string
+  endedAt?: string
+  detail?: string          // 结束时的结果摘要或错误，最多 500 字符。引擎目前不带每个子智能体的结果，这个字段实际总是空的，界面不要依赖它
+}
+
+type Timeline = {
+  runId: string
+  name: string
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  startedAt: string
+  endedAt?: string
+  phases: { key: string, title: string, startedAt: string, endedAt?: string, agents: AgentNode[] }[]
+  agents: AgentNode[]     // 不属于任何阶段的子智能体
+  log: { t: string, message: string }[]   // 脚本里 log() 的输出，最多 200 行，旧的先丢
+}
+```
+
 各路由的行为：
 
 - `list`：`cwd` 所属项目根下的 `.dsh/workflows/*.dwf.js` 加全局目录。按名字排序，项目级排在全局前面。出参只有 `projectRoot`、`globalRoot`、`items`，不带多余字段。
 - 请求体缺 `name` 返回 `bad_request`。
+- `timeline`：Host 监听引擎的 `workflow/start`、`phase`、`log`、`agent-start`、`agent-end`、`end` 六个事件，按 `runId` 归并成时间线。**只存在内存里**，最多留最近 50 次运行；插件重启后查不到，返回 `not_found`，界面显示「这次运行没有时间线数据」。
 - `get`：带 `script` 原文。`scope` 省略时按「项目级优先」解析。
 - `run`：在 `cwd` 的**新会话**里运行，照 ZCode「在项目的新会话里运行」。
   建会话之前先把脚本编译一遍（`new vm.Script('(async () => {\n' + script + '\n})()')`，和引擎自己的检查一致），编译不过直接返回 `invalid_workflow`，不留空会话。运行启动成功之后才往新会话里放那条上下文消息。建了会话又失败时，错误信息里带上会话 id。
+  **审批退路**：会话的权限模式要求审批时（比如「自动审查」），插件在命令和路由里都不在一个打开的回合中，审批请求会直接失败。这时改为把运行交给那个会话的 Agent：发一条消息让它用 `workflow` 工具运行这个工作流，审批就在正常的回合里弹出。命令返回成功并说明「已交给 Agent」；路由返回 `{ ok: true, handoff: true, sessionId }`，不带 `runId`。这种运行不写运行记录，也没有时间线。界面收到 `handoff` 时提示一句并跳到那个会话。
   1. `ctx.get('sessionController').create({ cwd })` 建会话，返回的 `sessionId` 可能和请求的不同，以返回为准。
   2. `resolveAgent(sessionId)` 拿 agent。
   3. `ctx.get('workspaceRegistry')` 存在时 `resolveByPath(cwd)` 然后 `attachSession(sessionId)`，失败只记日志。
@@ -222,7 +249,7 @@ type RunRecord = {
 
 - **和「自动化任务」合成一页**：官方的标题「自动化任务」原样保留，在它右边紧挨着加一个「工作流」标签，样式像一个页签。点「工作流」切到我们的内容；这时标题变淡、可以点，点了回到原页面。不改标题的文字，不加别的。
 - DSH 没有给这一页留扩展点，所以用界面集成的方式做，并且保留退路：
-  - **集成模式**：`main` 槽仍然注册 key `workflows` 的独立页面组件，但侧栏**不**加单独入口。另有一个常驻的「集成器」：自动化任务面板（`main` 的 key 是 `schedules`）激活时，在它的标题右边挂一个「工作流」标签，标题本身不动。切到「工作流」时隐藏原页面的内容区，把我们的页面主体渲染进同一个位置，右上角的「新建」换成我们的。面板仍然是自动化任务那个，所以侧栏的高亮不变。
+  - **集成模式**：`main` 槽仍然注册 key `workflows` 的独立页面组件，但侧栏**不**加单独入口。另有一个常驻的「集成器」：自动化任务面板（`main` 的 key 是 `schedules`）激活时，在它的标题右边挂一个「工作流」标签，标题本身不动。侧栏里「自动化任务」那一行的文字换成「自动化与工作流」/ "Automations & Workflows"，图标不动；找不到那一行就不改。切到「工作流」时隐藏原页面的内容区，把我们的页面主体渲染进同一个位置，右上角的「新建」换成我们的。面板仍然是自动化任务那个，所以侧栏的高亮不变。
   - **退路**：面板激活后一小段时间内找不到页头（DSH 改了页面结构），就什么都不动，改为注册侧栏入口「工作流」，独立页面照常可用。
   - 页头怎么定位要从官方源码里推（`…\dsh-client-ui-schedule\src\client\` 下的页面组件），不要靠猜。所有对官方页面的改动都必须可撤销，面板切走时清理干净。
 - 多语言：界面文案的**唯一来源**是 `client.js` 里的一份字典（`zh`、`en` 两个对象），`apply` 里 `ctx.locale.register('dsh-workflows', DICTS)`，组件只用 `t('key')`。原因：浏览器里的 `client.js` 只能 require 平台模块表里的模块，读不到 `locale/*.json`；官方包和 dsh-zui 也都是把字典内联在客户端代码里。`locale/zh.json`、`locale/en.json` 只放 `meta.title`、`meta.description`，那是 Host 侧给插件管理页读的。测试里要有一条守卫：`zh`、`en` 的 key 一一对应，代码里用到的 key 都存在。
@@ -239,6 +266,19 @@ type RunRecord = {
 - **新建对话框**：一个多行输入写需求。提交 `create`，成功后跳到新会话。
 - **空状态**：说明两种新建方式。
 - **加载失败**：显示错误信息，带「重试」。
+
+### 6.1 会话里的工作流卡片，照 ZCode 的工作流实例
+
+用户最在意的就是这个。现在会话里是 DSH 官方那个紧凑的「运行工作流」节点，要换成 ZCode 那种：
+
+- **位置**：替换会话时间线里官方的节点（`conversation.chat.node`，key `workflow-run`）。DSH 的 keyed 槽是 **priority 数字小的赢**，官方这个节点没写 priority（等于 0），我们注册时用 `-1` 顶替。做法参考 dsh-zui 接替 `subagent` / `subagent_fork` 工具卡片的方式。拿不到这个格子（被别人占了，或 DSH 改了结构）就不注册，官方节点照常显示。
+- **数据**：节点自带 `{ name, status, phases: [{ key, phase, members: [{ seq, label, childId, status }] }] }`。节点 key 如果就是引擎的 `runId`，再拉 `GET /api/dsh-workflows/timeline?runId=<key>` 补阶段标题、起止时间和日志：返回 200 才用，运行中每 2 秒刷新，404 就只用节点自带的数据。
+- **头部**：图标、状态文字（运行中 / 已完成 / 已停止 / 失败）、名字；右边是「N 个阶段 · M 个子代理」和展开收起。**不做「恢复运行」**，DSH 的引擎不支持。
+- **阶段轨道**：横向一排阶段节点，每个是状态图标、阶段名（超长截断）、已结算数 / 总数，节点之间用轨道线连着；阶段多了横向滚动。点一个阶段，下面的子智能体只显示这个阶段的，再点一次取消筛选。
+- **子智能体一行**：第一个是「脚本」，点开看这次运行的日志（名字能对上一个已保存的工作流时，也可以看脚本原文）。后面每个子智能体一个芯片：头像色点、名字、状态。运行中的芯片带「停止」，停止失败要显示原因并自动重试一次。点芯片弹出小面板：所属阶段、状态、开始时间和耗时（有时间线数据时才有）、「打开会话」（有 `childId` 时）。
+- **头像**：按 `childId` 取一个固定的颜色，没有 `childId` 按 `seq`。观感和 dsh-zui 的子智能体卡片一致，但不依赖它。
+- **展开状态**：运行中默认展开，结束后沿用用户的选择；同一个节点在一次会话里记住。
+- 深浅两套主题都只用 `--dsw-alias-*`。
 
 ## 7. 分工和写范围
 

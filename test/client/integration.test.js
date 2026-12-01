@@ -37,7 +37,7 @@ const markers = () => env.qa('[data-dwf-integrated], [data-dwf-tab], [data-dwf-t
 it('finds the Tasks page header and adds a 工作流 tab right beside the untouched title', async () => {
   const before = host.outerHTML;
   await env.mount(INTEGRATOR);
-  assert.deepEqual(diagnostics(), { mode: 'integrated', reason: '' });
+  assert.deepEqual(diagnostics(), { mode: 'integrated', reason: '', sidebar: { mode: 'idle', reason: '' } });
 
   // The official title is React's: same text, same markup, no hiding, nothing inserted after it but the tab.
   assert.equal(env.text(title()), '自动化任务');
@@ -213,7 +213,7 @@ it('leaving the panel restores the Tasks page byte for byte, title listeners inc
   assert.equal(host.outerHTML, before);
   assert.equal(markers(), 0);
   assert.equal(env.container.textContent, '');
-  assert.deepEqual(diagnostics(), { mode: 'idle', reason: '' });
+  assert.deepEqual(diagnostics(), { mode: 'idle', reason: '', sidebar: { mode: 'idle', reason: '' } });
   // The title is plain again: clicking it does nothing to the plugin.
   await clickTitle();
   assert.equal(host.outerHTML, before);
@@ -234,14 +234,14 @@ it('unloading the integrator restores the page; the diagnostics stay until the p
   assert.equal(host.outerHTML, before);
   await env.press(title(), 'Enter');
   assert.equal(host.outerHTML, before, 'no listener is left on the title');
-  assert.deepEqual(diagnostics(), { mode: 'idle', reason: '' });
+  assert.deepEqual(diagnostics(), { mode: 'idle', reason: '', sidebar: { mode: 'idle', reason: '' } });
 });
 
 it('without a recognizable Tasks page header nothing is touched and the standalone page gets a sidebar entry', async (t) => {
   env.q('h1', page()).remove();
   const before = host.outerHTML;
   await env.mount(INTEGRATOR);
-  assert.deepEqual(diagnostics(), { mode: 'searching', reason: '' });
+  assert.deepEqual(diagnostics(), { mode: 'searching', reason: '', sidebar: { mode: 'idle', reason: '' } });
   assert.equal(host.outerHTML, before, 'not a byte changed');
   assert.equal(env.entry('sidebar.panellist'), undefined, 'no premature sidebar entry');
   assert.equal(env.entry('main').options.key, 'workflows', 'the standalone page stays registered either way');

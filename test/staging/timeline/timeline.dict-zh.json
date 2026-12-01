@@ -1,0 +1,23 @@
+{
+  "timeline.label": "运行时间线",
+  "timeline.back": "返回工作流详情",
+  "timeline.loading": "正在加载时间线…",
+  "timeline.error": "时间线加载失败",
+  "timeline.missing": "这次运行没有时间线数据",
+  "timeline.missing.hint": "时间线只保存在服务的内存里，插件重启后就没有了。",
+  "timeline.started": "开始时间",
+  "timeline.duration": "时长",
+  "timeline.runningFor": "已运行 {duration}",
+  "timeline.duration.seconds": "{s} 秒",
+  "timeline.duration.minutes": "{m} 分 {s} 秒",
+  "timeline.duration.hours": "{h} 小时 {m} 分",
+  "timeline.duration.days": "{d} 天 {h} 小时",
+  "timeline.waiting": "等待第一个阶段…",
+  "timeline.unphased": "未分阶段",
+  "timeline.openChild": "打开 {label} 的会话",
+  "timeline.log.title": "日志",
+  "timeline.log.empty": "暂无日志输出",
+  "timeline.log.showAll": "显示全部 {count} 行",
+  "timeline.log.showRecent": "只看最近 {count} 行",
+  "run.handoff": "当前模式需要审批，已交给 Agent 在那个会话里运行"
+}

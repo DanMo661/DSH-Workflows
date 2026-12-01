@@ -1,0 +1,21 @@
+/* Supplement for the card screenshot stage only (test/staging/card-shots.html, on top of
+   test/client/tokens.css). Nothing here ships. Names are `--dsw-alias-*` tokens of DSH 0.2.2-rc.5;
+   the values are that release's static colours as declared in its design platform sheet, so the
+   pictures read like the real page. The plugin itself only ever references the names. */
+:root {
+  --dsw-alias-state-warn-secondary: rgb(247, 173, 49);
+  --dsw-alias-state-done-primary: #7c3aed;
+  --dsw-alias-chart-messages: #4d93f8;
+  --dsw-alias-json-tree-keyword: #1c00cf;
+  --dsw-alias-state-success-secondary: #4ed17e;
+  --dsw-alias-state-idle-primary: #d4d4d4;
+  --dsw-alias-label-on-color: #ffffff;
+}
+body[data-ds-dark-theme] {
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-done-primary: #a78bfa;
+  --dsw-alias-json-tree-keyword: #99c8ff;
+  --dsw-alias-state-idle-primary: #545557;
+  --dsw-alias-label-on-color: #ffffff;
+}

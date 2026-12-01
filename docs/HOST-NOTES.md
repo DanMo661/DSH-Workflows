@@ -8,27 +8,28 @@
 
 | 文件 | 职责 |
 |---|---|
-| `index.js` | 入口。`inject = ['commands', 'tools']`；注册 `/workflow`、监听 `workflow/end`、加载运行记录并修正遗留的 `running`；用 `ctx.inject(['connection'], …)` 在 connection 就绪后挂路由；卸载时把没写完的记录落盘 |
+| `index.js` | 入口。`inject = ['commands', 'tools']`；注册 `/workflow`、监听六个 `workflow/*` 事件、加载运行记录并修正遗留的 `running`；用 `ctx.inject(['connection'], …)` 在 connection 就绪后挂路由；卸载时把没写完的记录落盘 |
 | `lib/header.js` | `.dwf.js` 头部解析与校验（带大小和行长上限）、`meta` 组装、`save` 用的头部渲染 |
 | `lib/args.js` | 参数转换与校验：命令行的 `key=value` 字符串、路由的 JSON 对象，两条入口共用一套规则 |
 | `lib/grammar.js` | `/workflow` 的命令语法（分词、`list / run / delete / save [--force]`、裸名字、其余为新建） |
 | `lib/names.js` | 名字规则 `[a-z0-9][a-z0-9-]{0,63}` 加 Windows 保留设备名 |
 | `lib/store.js` | 两个目录、项目根定位、list / get / save / delete / promote、路径安全（`..`、符号链接、大小写）、原子写 |
 | `lib/runs.js` | 运行记录：`runs.json` 读写、上限 200、状态映射、按 `owner.pid` 的重载修正、写失败重试、坏文件留底 |
-| `lib/runner.js` | 调 `ctx.tools.execute`（后台、不传 `log`）启动运行、写记录、对 `workflow/end` 结算 |
+| `lib/timeline.js` | 运行时间线：把六个引擎事件按 `runId` 归并，先缓冲、启动成功后认领，内存里最多 50 次 |
+| `lib/runner.js` | 调 `ctx.tools.execute`（后台、不传 `log`）启动运行、写记录、认领时间线、对 `workflow/end` 结算；审批失败时改为交给 Agent |
 | `lib/savelog.js` | 从会话日志找最近一次成功的 `workflow` 工具调用（`save <名字>`） |
 | `lib/sessions.js` | 用 `sessionController.create({ cwd })` 建会话、加入工作区、命名；会话 cwd 的取法 |
 | `lib/messages.js` | 交给 Agent 的消息：用户消息的构造、运行上下文消息、新建流程模板 |
 | `lib/locale.js` | Host 侧语言判定 |
 | `lib/i18n.js` | 给用户看的全部文字，中英两套 |
 | `lib/errors.js` | `DwfError(code, message)` 与错误码到 HTTP 状态的映射 |
-| `lib/routes.js` | `/api/dsh-workflows` 八条路由（`run` 先编译脚本再建会话） |
+| `lib/routes.js` | `/api/dsh-workflows` 九条路由（`run` 先编译脚本再建会话；`timeline` 读内存里的时间线） |
 | `lib/command.js` | `/workflow` handler（任何异常都转成 error 卡片；`save` 的覆盖保护） |
 
-测试：`test/host/{args,grammar,header,i18n,plugin,runs,savelog,store,services}.test.js`，94 条，全部只依赖 `node:test`、`node:assert` 和临时目录（用完即删），不起任何 DSH 进程。
+测试：`test/host/{args,grammar,header,i18n,plugin,runs,savelog,store,services,timeline}.test.js`，106 条，全部只依赖 `node:test`、`node:assert` 和临时目录（用完即删），不起任何 DSH 进程。
 跑法有两种：全套 `node test/run.cjs`（lead 已改成串行、每进程堆上限 1 GiB，会连界面侧的一起跑）；只跑本侧的是
-`node --test --test-concurrency=1 --max-old-space-size=1024 --test-timeout=60000 test/host/args.test.js … `（九个文件逐个列出）。
-2026-12-02 00:52 本机结果：`test/host` 94 / 94 通过，独立跑退出码 0，没有跳过的。`test/client` 是界面侧的测试，不在本侧范围；本记录没有用全套的结果下结论。
+`node --test --test-concurrency=1 --max-old-space-size=1024 --test-timeout=60000 test/host/args.test.js … `（十个文件逐个列出）。
+2026-12-02 01:17 本机结果：`test/host` 106 / 106 通过，独立跑退出码 0，没有跳过的。`test/client` 是界面侧的测试，不在本侧范围；本记录没有用全套的结果下结论。
 
 ## 2. 第 8 节七条的验证结论
 
@@ -105,7 +106,22 @@
 - 重载修正：12-02 00:04 那次往隔离的 `runs.json` 塞了一条没有 `owner` 的假 `running` 记录后重启实例，插件加载时它已变成 `failed`，`endedAt` 是启动时刻，旧的正常记录原样保留。那之后规则改了（见第 3 节：只有 `owner.pid` 那个进程已经不在的才标 `failed`，`summary` 改成「运行已中断」），新规则只有单元测试：本进程的不动、别的活进程的不动、其余标 `failed`。
 - 请求体不是 JSON 对象 → `bad_request` 400。
 
-最后一次隔离运行是 12-02 00:52（pid 20104，单实例、堆上限生效），用的是评审修改之后的代码。会唤醒模型的 `POST /create` 那次运行没有做（12-01 20:55 验过一次，之后探针默认关掉）。
+最后一次隔离运行是 12-02 01:16（pid 16228，单实例、堆上限生效），用的是加了时间线和审批退路之后的代码，结果见下面两条。会唤醒模型的 `POST /create` 那次运行没有做（12-01 20:55 验过一次，之后探针默认关掉）。
+
+**运行时间线（12-02 01:16 增量）**：`GET /api/dsh-workflows/timeline?runId=` 返回 `Timeline`。
+- 事件的确切形状读的是源码：`dsh-workflow/src/types.ts`（`WorkflowRunInfo { id, meta }`、`WorkflowAgentInfo { seq, label, phase?, childId }`、`WorkflowAgentEndInfo` 多一个 `outcome`、`WorkflowResultInfo { stopReason, error?, agentsStarted }`）和 `dsh-workflow-ptc/src/host.ts` 的 `agentInfo()`（只透传这几个字段）。
+- `workflow/start` 在 `engine.start()` 里同步发出，早于 `tools.execute` 返回，所以按 `runId` 先缓冲；runner 拿到 `runId` 后 `claim`，缓冲的事件归入正式时间线。模型自己发起的运行也会发这六个事件，它们的缓冲在 60 秒后丢掉（最多同时留 20 条），`GET /timeline` 查不到。
+- 事件里没有时间戳，一律用收到时的 `Date.now()`。
+- `AgentNode.detail` 目前永远不出现：`workflow/agent-end` 只有 `outcome`，没有结果或错误文本。将来引擎若在 agent-end 上带 `error` / `result` 字段，会自动被采信（代码里已经读了）。
+- 隔离实例实跑（01:16）：不带 `runId` → 400；不认识的 id → 404；命令启动的那次运行 → `200 { runId, name: "echo", status: "completed", startedAt, endedAt, phases: [], agents: [], log: [{ t, message: "echo run" }] }`，其中 `log` 那行是脚本里 `log('echo run')` 的输出；路由启动的那次同样有。脚本是空跑（没有 `agent()`），阶段和子智能体的归并只有单元测试。
+
+**审批模式的退路（12-02 01:16 增量）**：
+- 错误形状读的是源码：`dsh-user-approval/src/index.ts` 的 `request()` 在没有打开的回合时 `throw new Error('approval.request() outside an open turn: …')`；`dsh-tools/src/pipeline.ts` 的 `prepare()` 接住后经 `toolErrorResult()` 变成 `{ isError: true, content: [{ type: 'text', text: 'Error: …' }], error: { message } }`，没有错误身份。用户拒绝或没有审批通道时是另一种形状（`error.info.name === 'ApprovalError'`），那种不触发退路。
+- 退路：启动结果满足上面的形状、且手里有 `agent` 时，`agent.followup` 一条消息，告诉 Agent 用 `workflow` 工具运行这个已保存的工作流，给出文件路径（让它读出原文当 `script`）、`meta`、`args` 和 `run_in_background: true`。不写运行记录（没有东西跑起来）。
+  - 命令：返回 success，text「当前模式需要审批，已交给 Agent 在本会话里运行工作流「<名字>」：…」。
+  - 路由：`200 { ok: true, handoff: true, sessionId }`，没有 `runId`、`jobId`；界面需要识别 `handoff` 并跳到那个会话。
+  - `followup` 自己抛错时，按启动失败处理，错误里带上两个原因。
+- 隔离实例实跑（01:16）：真实的"自动审查"要先由审查模型判定为 `ask` 才会走到这条路，隔离环境没有凭据，所以探针把 `tools.execute` 临时替换成返回上述形状一次：命令返回上面的 text，Agent 的收件箱里有那条交接消息并真的被唤醒开了一轮（模型请求因没有凭据失败），之后 resume 正常；路由返回 `{ ok: true, handoff: true, sessionId }`，新会话的 Agent 同样收到交接消息；运行记录里没有多出条目；换回真实的 `tools.execute` 后普通启动照常。
 
 ## 3. 实现决定（约定没写死的地方）
 
@@ -132,6 +148,8 @@
 - **语法**：`list` / `run` / `delete` / `save` 是关键字，想跑同名的工作流要写 `/workflow run list`。第一个 token 是合法名字且其余都是 `key=value` 时按运行处理——找不到报 `not_found`，并提示怎么新建，不改当成新建需求。`save <名字> [--force]`，`--force` 可以放在名字后面任意位置；`delete`、`save` 后面有多余的文字返回用法错误。
 - **错误码**：约定列的七个之外加了 `bad_request`（400，请求本身不合法：`cwd` 不是绝对路径或不是已存在的目录、缺 `name`、`scope` 非法、`limit` 非法）和 `unavailable`（503，当前环境没有 `sessionController` 或 Agent 没有 `workflow` 工具）。`invalid_args` 用 400，`invalid_workflow` 用 422。
 - **`scope`**：`run`、`delete` 的可选 `scope` 只用来限定查找范围；运行记录里的 `scope` 是实际跑到的那一份的。
+- **时间线的归并**：`phase()` 每调一次开一个新阶段（`key` 是 `phase-<序号>`），下一个阶段开始或运行结束时关掉；重复调用当前阶段的名字不新开。子智能体按它带的 `phase` 归到同名的那一个阶段（引擎给的值是它的 `phase` 选项，没有就是当前 `phase()` 的标题），没有 `phase` 的放在顶层 `agents`；`phase` 选项指向一个从没 `phase()` 过的名字时给它单开一条。运行结束时还 `running` 的节点标成 `cancelled`。
+- **审批退路的判定**：工具结果是 `isError`，且 `error.message`（没有就取内容文本）里有 `outside an open turn`。这是 `dsh-user-approval` 在没有打开的回合时的原话；以后 DSH 改了措辞，退路就退化成普通的启动失败，不会误触发。
 
 ## 4. 和 CONTRACT 不一致或多出来的地方
 
@@ -144,6 +162,9 @@
 5. 头部解析的细则（大小上限、缩进一致、键不重复、`required` 只认不带引号的 `true` / `false`、默认值类型不符只给 warning 等，见第 3 节）比约定写得细。
 6. 后台运行被禁用、前台跑完时：路由的响应仍是 `{ ok, runId, sessionId }`（没有 `jobId`），不带结果值——结果只有命令卡片显示；这种运行不往会话里注入上下文消息。
 7. 运行记录多一个 `owner: { pid }` 字段（约定第 5 节要求带，但第 4 节的 `RunRecord` 形状里还没列）。
+8. `POST /run` 需要审批而交接给 Agent 时，响应是 `{ ok: true, handoff: true, sessionId }`，不是约定的 `{ ok, runId, jobId, sessionId }`；约定里还没写这种情形。
+9. `AgentNode.detail` 现在永远是空的：引擎的 `workflow/agent-end` 不带结果或错误文本。
+10. 审批交接不写运行记录（约定说"启动就失败的也记一条"，但交接不算失败，而且随后的运行是 Agent 发起的，不归本插件跟踪）。
 
 ## 5. 已知限制
 
@@ -165,6 +186,8 @@
 9. 插件在 Desktop 上热重载 / 卸载时 `ctx.inject` 子上下文和路由的清理，以及热重载后本进程的运行是否照常等到 `workflow/end`。
 10. Desktop 上显式设置了界面语言后的语言读取。
 11. 卸载或升级 bundle 会不会清理 `$DSH_HOME/dsh-workflows/`。
+12. 真实"自动审查"模式下的审批交接：审查模型判定为 `ask` 之后的那条路在隔离环境里走不到（没有凭据），只用替换过的工具结果验过交接本身；Agent 收到交接消息后是否照做、审批弹出后的流程，都没验。
+13. 有子智能体的运行的时间线：阶段归并、`childId`、并行子智能体的顺序，只有单元测试；真机上 `childId` 能否用来跳转子会话没验。
 
 ## 7. 过程记录
 
@@ -176,3 +199,5 @@
 - 单元测试只跑自己的文件，串行、1 GiB、60 秒超时；全套 `test/run.cjs` 等界面侧报全绿再跑。
 
 **2026-12-02 00:38–00:55 评审修改**：按独立评审的十条改完（符号链接的 `promote`、数字正则与头部上限、按 `owner.pid` 的重载修正、`runs.json` 写失败重试、`run` 先编译再建会话、`cwd` 必须已存在、handler 兜底、`save` 的覆盖保护和引号、与约定对齐的几处、`writeAtomic` 清临时文件和坏文件留底）。其中 `promote` 的符号链接和 `run` 的编译检查在隔离实例里实跑过一次（12-02 00:52，pid 20104），其余是单元测试。顺手清掉了 `%TEMP%` 里 564 个 `dwf-*` 测试 fixture 目录（只清本侧的六个前缀），之后测试都用 `t.after` 自己删。
+
+**2026-12-02 01:06–01:18 时间线与审批退路**：插件这时已经以 `link:` 装进用户的 Desktop。核对过 `dsh-hmr` 的模块监听根是空数组（`root: []`），仓库里改文件不会热重载到运行中的 Desktop，要重启才生效，所以开发期间照常改。新增 `lib/timeline.js`、`GET /timeline`、审批失败时交接给 Agent；隔离实例验了一次（12-02 01:16，pid 16228）。lead 已解除"一次一个实例 / 内存不足不起"的限制，但启动脚本里的两道保险留着，无害。

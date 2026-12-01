@@ -48,7 +48,7 @@ it('every key the code asks for exists in both dictionaries, and every dictionar
   const keys = new Set(Object.keys(dicts.zh));
   const used = new Set();
   // Dotted literals that are not copy: slot names and similar identifiers.
-  const NOT_KEYS = new Set(['sidebar.panellist', 'shell.overlay']);
+  const NOT_KEYS = new Set(['sidebar.panellist', 'shell.overlay', 'schedule.manager', 'conversation.chat.node']);
   // Keys reached through a variable are named as literals where the maps hold them, so every
   // dotted literal outside the dictionary must be a key; that catches a typo before a user does.
   for (const match of JS.matchAll(/'([a-z]+(?:\.[A-Za-z-]+)+)'/g)) {

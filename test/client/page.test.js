@@ -33,19 +33,20 @@ it('apply registers the standalone page, the resident integrator, the dictionari
   assert.equal(integrator.options.locale, NS);
   assert.equal(typeof main.options.inject, 'function');
   const injected = main.options.inject();
-  assert.deepEqual(Object.keys(injected).sort(), ['api', 'canOpenSession', 'onModeChange', 'openSession']);
+  assert.deepEqual(Object.keys(injected).sort(), ['api', 'canOpenSession', 'officialTitle', 'onModeChange', 'openSession', 'reportSidebar']);
+  assert.equal(injected.officialTitle(), null, 'the Tasks page dictionary is not registered in this harness; the sidebar label falls back to the shipped spellings');
   assert.deepEqual(integrator.options.inject(), injected);
 
   // No sidebar entry while the Tasks page can host the tab; it appears only as the fallback.
   assert.equal(env.entry('sidebar.panellist'), undefined);
-  assert.deepEqual(env.win.__dshWorkflows, { mode: 'idle', reason: '' });
+  assert.deepEqual(env.win.__dshWorkflows, { mode: 'idle', reason: '', sidebar: { mode: 'idle', reason: '' } });
   injected.onModeChange('standalone', 'tasks page header not found');
   const sidebar = env.entry('sidebar.panellist');
   assert.equal(sidebar.options.id, 'workflows');
   assert.equal(sidebar.options.order, 11);
   assert.equal(sidebar.options.locale, NS);
   assert.equal(sidebar.options.label(), '工作流');
-  assert.deepEqual(env.win.__dshWorkflows, { mode: 'standalone', reason: 'tasks page header not found' });
+  assert.deepEqual(env.win.__dshWorkflows, { mode: 'standalone', reason: 'tasks page header not found', sidebar: { mode: 'idle', reason: '' } });
   injected.onModeChange('integrated');
   assert.equal(env.entry('sidebar.panellist'), undefined, 'and leaves when the Tasks page is usable again');
   injected.onModeChange('standalone');

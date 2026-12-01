@@ -15,7 +15,9 @@ const { ensure, VENDOR } = require('./vendor.cjs');
 ensure();
 
 const ROOT = path.join(__dirname, '..', '..');
-const CLIENT_PATH = path.join(ROOT, 'client.js');
+// The client under test: the repository's client.js unless DSH_WF_CLIENT points at another copy
+// (a scratch copy with an unmerged section spliced in, for parallel work).
+const CLIENT_PATH = process.env.DSH_WF_CLIENT ? path.resolve(process.env.DSH_WF_CLIENT) : path.join(ROOT, 'client.js');
 const NS = 'dsh-workflows';
 const BASE = '/api/dsh-workflows';
 
@@ -226,7 +228,7 @@ function createEnv(options = {}) {
     /** Select another `main` panel (null = the conversation), the way ctx.layout.selectPanel does. */
     setPanel(panelId) { act(() => { panelStore.set({ activePanelId: panelId }); }); },
     setLang(lang) { state.lang = lang; act(() => { publish(); }); },
-    entry: (name) => entries.find((entry) => entry.alive && entry.options.name === name),
+    entry: (name, id) => entries.find((entry) => entry.alive && entry.options.name === name && (id === undefined || entry.options.id === id)),
     q: (selector, root = win.document) => root.querySelector(selector),
     qa: (selector, root = win.document) => Array.from(root.querySelectorAll(selector)),
     text: (element) => (element ? element.textContent : null),
@@ -262,9 +264,9 @@ function createEnv(options = {}) {
       });
       await env.flush();
     },
-    /** Mount the registered entry (default: the main page) the way the slot renderer does. */
-    async mount(name = 'main', props = {}) {
-      const entry = env.entry(name);
+    /** Mount the registered entry (default: the main page) the way the slot renderer does. `options.id` picks one of several entries in a list slot. */
+    async mount(name = 'main', props = {}, options = {}) {
+      const entry = env.entry(name, options.id);
       if (!entry) throw new Error('no slot entry named ' + name);
       const injected = entry.options.inject ? entry.options.inject() : {};
       const kit = { t: ctx.locale.bind(entry.options.locale), useWorkspaces, useSessions, usePanelInfo, ...injected, ...props };

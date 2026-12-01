@@ -1,8 +1,9 @@
 /**
  * DSH-Workflows — Host side.
  *
- * Registers the `/workflow` command, the `/api/dsh-workflows` routes and the `workflow/end`
- * listener, and keeps the run records under `<DSH_HOME>/dsh-workflows/runs.json`.
+ * Registers the `/workflow` command, the `/api/dsh-workflows` routes and the `workflow/*`
+ * listeners, keeps the run records under `<DSH_HOME>/dsh-workflows/runs.json` and the live
+ * timelines of the runs it started in memory.
  *
  * Composition notes (see docs/HOST-NOTES.md for the evidence):
  * - `inject` names only services every composition has (`commands`, `tools`). `workflowEngine`
@@ -15,6 +16,7 @@ import { createRequire } from 'node:module'
 import { createStore } from './lib/store.js'
 import { RunStore } from './lib/runs.js'
 import { createRunner } from './lib/runner.js'
+import { createTimelineStore, TIMELINE_EVENTS } from './lib/timeline.js'
 import { createCommandHandler } from './lib/command.js'
 import { registerRoutes } from './lib/routes.js'
 import { createLang } from './lib/locale.js'
@@ -39,14 +41,26 @@ export function apply(ctx) {
   try { home = ctx.get('profileContext')?.home } catch { home = undefined }
   const store = createStore({ home, t: text })
   const runs = new RunStore({ dir: store.dataDir, interruptedSummary: text('runs.interrupted'), warn: (message) => warn(ctx, message) })
-  // Runs left `running` by the previous process can never settle: mark them failed.
+  // Runs whose owning process is gone can never settle: mark them failed; this process's own keep running.
   runs.load()
 
-  const runner = createRunner({ ctx, runs, t: text })
-  // Every workflow run in the process, including the model's own, reports here; records are matched by run id.
-  ctx.on('workflow/end', (info, result) => runner.onEnd(info, result))
-  // On unload (a hot reload included) the pending run records are written and the retry timer cancelled.
-  ctx.effect(() => async () => { await runs.flush(); runs.close() }, 'dsh-workflows: flush run records')
+  // Every workflow run in the process reports these six events, the model's own included.
+  // `end` settles the run record; all of them build the timeline of the runs the plugin started.
+  const timeline = createTimelineStore()
+  const runner = createRunner({ ctx, runs, t: text, timeline, lang })
+  for (const event of TIMELINE_EVENTS) {
+    if (event === 'workflow/end') {
+      ctx.on(event, (info, result) => {
+        timeline.onEvent(event, info, result)
+        return runner.onEnd(info, result)
+      })
+    } else {
+      ctx.on(event, (info, extra) => timeline.onEvent(event, info, extra))
+    }
+  }
+  // On unload (a hot reload included) the pending run records are written, the retry timer
+  // cancelled and the buffered timelines dropped (they are per process anyway).
+  ctx.effect(() => async () => { await runs.flush(); runs.close(); timeline.dispose() }, 'dsh-workflows: flush run records')
 
   ctx.effect(() => ctx.commands.register({
     name: 'workflow',
@@ -59,6 +73,6 @@ export function apply(ctx) {
   // The routes need the Web composition's `connection`, which may activate after this plugin
   // (and is absent in headless profiles): `ctx.inject` runs the callback once it exists.
   ctx.inject(['connection'], (web) => {
-    registerRoutes(web, { ctx: web, store, runs, runner, lang, version })
+    registerRoutes(web, { ctx: web, store, runs, runner, timeline, lang, version })
   })
 }

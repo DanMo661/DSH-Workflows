@@ -10,3 +10,4 @@ Thumbs.db
 test/vendor/
 test/shots/
 test/profile-*/
+test/staging/out/

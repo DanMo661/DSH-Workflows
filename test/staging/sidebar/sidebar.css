@@ -1,0 +1,10 @@
+/* Sidebar row relabel (SidebarLabel): the official title span is hidden while ours, rendered
+   through the slot right after it, takes its place. The slot is boxless, so our title is the
+   flex item beside the icon with the geometry of the official title (SidebarRoot.module.css,
+   .panelTitle: the font, weight and line-height come from the row button). It fades in like
+   the official wide-only content when the sidebar expands. */
+[data-dwf-sidebar-hide]{display:none!important}
+[data-dwf-sidebar-slot]{display:contents}
+.dwf-sidebar-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary);animation:dwf-sidebar-in 200ms ease-in-out}
+@keyframes dwf-sidebar-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dwf-sidebar-title{animation:none}}

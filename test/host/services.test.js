@@ -124,7 +124,9 @@ function fakeContext({ connection, home }) {
 
 test('index: apply wires the command, the end listener, the run records and the routes', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dwf-apply-'))
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  // The fixture goes only after the store's queued writes and timers are done (a late write would recreate it).
+  let settle = async () => {}
+  t.after(async () => { await settle(); fs.rmSync(tmp, { recursive: true, force: true }) })
   const home = path.join(tmp, 'home')
   fs.mkdirSync(path.join(home, 'dsh-workflows'), { recursive: true })
   const base = { name: 'n', scope: 'project', args: {}, sessionId: 's', cwd: 'c', startedAt: '2026-12-01T00:00:00.000Z', status: 'running' }
@@ -140,8 +142,7 @@ test('index: apply wires the command, the end listener, the run records and the 
     const { ctx, state } = fakeContext({ connection: true, home })
     apply(ctx)
     const flush = state.effects.find((effect) => /flush run records/.test(effect.label))
-    // Whatever the assertions do, the fixture goes only after the store's queued writes and timers are done.
-    t.after(async () => { await flush.dispose() })
+    settle = () => flush.dispose()
     assert.equal(state.commands.length, 1)
     const [command] = state.commands
     assert.equal(command.name, 'workflow')
@@ -149,7 +150,10 @@ test('index: apply wires the command, the end listener, the run records and the 
     assert.equal(typeof command.input.hint, 'string')
     assert.equal(command.recordInput, undefined)
     assert.equal(typeof state.events['workflow/end'], 'function')
-    assert.equal(state.routes.length, 8)
+    assert.equal(state.routes.length, 9)
+    // Every engine event feeds the timeline; `workflow/end` also settles the run record.
+    assert.deepEqual(Object.keys(state.events).filter((name) => name.startsWith('workflow/')).sort(), ['workflow/agent-end', 'workflow/agent-start', 'workflow/end', 'workflow/log', 'workflow/phase', 'workflow/start'])
+    state.events['workflow/phase']({ id: 'r-me', meta: { name: 'n' } }, 'reviewing')
     assert.deepEqual(state.injections, [['connection']])
     assert.ok(state.effects.some((effect) => /flush run records/.test(effect.label)))
     // The run of this very process is settled by the listener, as after a hot reload.

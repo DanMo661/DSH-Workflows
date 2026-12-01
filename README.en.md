@@ -9,10 +9,17 @@
 Saved workflow files · rerun with arguments · managed from one page
 
 [![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.0-4D6BFE)](package.json)
+[![Version](https://img.shields.io/badge/version-0.2.0-4D6BFE)](package.json)
 
 [简体中文](README.md) · **English**
 
+</div>
+
+## What it looks like
+
+<div align="center">
+  <img src="assets/card-timeline-light.png" width="40%" alt="Workflow cards in the conversation" />
+  <img src="assets/page-detail-light.png" width="58%" alt="The Workflows tab inside the Automations page" />
 </div>
 
 ## At a glance
@@ -21,6 +28,7 @@ Saved workflow files · rerun with arguments · managed from one page
 | --- | --- | --- |
 | 📝 | [Create](#create-a-workflow) | State the need in one sentence; the Agent writes the script and test-runs it |
 | ▶️ | [Run](#run) | `/workflow name key=value`; progress lives in the conversation, the result is reported when done |
+| 🗺️ | [Run card](#run) | A phase track and one chip per subagent, like ZCode's workflow instance |
 | 🗂️ | [Workflows page](#workflows-page) | List, arguments, run history and delete, right inside the Automations page |
 | 📁 | [Project and global](#workflow-files) | Keep project ones with the repo, put the everyday ones in the global folder |
 
@@ -32,13 +40,26 @@ Run a saved one again with `/workflow <name> key=value`. Bare `/workflow` lists 
 
 ## Run
 
-A run belongs to the session it was started in. The conversation shows the official run node with every phase and every subagent as they progress; when the run ends the result goes back to the conversation and the model reports it.
+A run belongs to the session it was started in. The conversation shows a workflow card: the status and "N phases · M subagents" on top, a phase track in the middle, and a row of chips below, one for the script and one per subagent. Running chips can be stopped in place; click a chip to see how long it took or to open its session. When the run ends the result goes back to the conversation and the model reports it.
+
+<div align="center">
+  <img src="assets/card-running-light.png" width="62%" alt="A running workflow card" />
+</div>
 
 ## Workflows page
 
-The Automations page gets a **Workflows** tab right next to its title. Inside the tab, the list for the current project plus the global folder is on the left; the details are on the right: description, argument table, the read-only script and the run history.
+The Automations page gets a **Workflows** tab right next to its title, and its sidebar row reads **Automations & Workflows**. Inside the tab, the list for the current project plus the global folder is on the left; the details are on the right: description, argument table, the read-only script and the run history.
 
-Press **Run**, fill in the arguments, and the workflow starts in a new session for that project; the page takes you there. A project workflow can be **promoted to global** so it works in every project.
+Press **Run**, fill in the arguments, and the workflow starts in a new session for that project; the page takes you there. A project workflow can be **promoted to global** so it works in every project. Click a run in the history and the right side becomes that run's timeline: one section per phase, one node per subagent.
+
+<div align="center">
+  <img src="assets/sidebar-automations-light.png" width="62%" alt="Sidebar and Automations page" />
+</div>
+
+<div align="center">
+  <img src="assets/run-dialog-light.png" width="49%" alt="The run dialog" />
+  <img src="assets/page-detail-dark.png" width="49%" alt="The Workflows page in dark theme" />
+</div>
 
 ## Workflow files
 
@@ -86,7 +107,8 @@ Then **restart DSH** and reload the page.
 - Scripts run on your machine. Run only workflows you trust, and read a project's workflow files before running them.
 - Creating a workflow needs the Agent to have write access; in read-only mode it cannot write the file.
 - Runs consume model quota: every subagent is billed on its own, plus one reporting turn at the end.
-- No resume after failure, no amend-and-rerun, no scheduling.
+- No resume after failure, no amend-and-rerun, no scheduling, so the card has no "resume" button.
+- The Workflows tab and the sidebar label are integrated into the official page by the UI. If a future DSH release changes that page, the plugin falls back to its own sidebar entry and everything keeps working.
 
 ## License
 

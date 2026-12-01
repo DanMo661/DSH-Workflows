@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DSH-Workflows · sidebar label · mock screenshot</title>
+<!-- Scratch stage for the sidebar-label picture (a copy of test/client/shots.html with a sidebar
+     column beside the main area). The real client.js (the scratch copy with the sidebar section
+     spliced in) in a plain page, Host routes mocked, DSH theme tokens approximated by tokens.css.
+     It renders the plugin; it does not verify the installed plugin. -->
+<link rel="stylesheet" href="file:///D:/Work_Project/dsh-workflows/test/client/tokens.css">
+<link rel="stylesheet" href="file:///D:/Work_Project/dsh-workflows/test/client/tasks-standin.css">
+<link rel="stylesheet" href="sidebar-standin.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--dsw-alias-bg-base); }
+  #frame { display: flex; width: 100vw; height: 100vh; }
+  #sidebar { flex: none; width: 240px; height: 100%; }
+  #sidebar.shot-rail { width: 56px; }
+  #main { flex: 1; min-width: 0; height: 100%; }
+  /* Only portals are drawn in this stage: the React root itself stays invisible. */
+  #app { display: none; }
+</style>
+<div id="frame"><div id="sidebar"></div><main id="main"></main></div>
+<div id="app"></div>
+<script src="file:///D:/Work_Project/dsh-workflows/test/vendor/node_modules/react/umd/react.production.min.js"></script>
+<script src="file:///D:/Work_Project/dsh-workflows/test/vendor/node_modules/react-dom/umd/react-dom.production.min.js"></script>
+<script src="shots-sidebar-page.js"></script>

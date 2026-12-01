@@ -8,6 +8,7 @@ import { createHandlers, registerRoutes, wrapHandler } from '../../lib/routes.js
 import { createRunner } from '../../lib/runner.js'
 import { RunStore } from '../../lib/runs.js'
 import { createStore } from '../../lib/store.js'
+import { createTimelineStore } from '../../lib/timeline.js'
 import { bindT } from '../../lib/i18n.js'
 
 const FILE = `/* dsh-workflow
@@ -53,7 +54,9 @@ function harness(t, { toolResult } = {}) {
     on() { return () => {} },
     effect() { return () => {} },
   }
-  const runner = createRunner({ ctx, runs, t: zh, now: () => '2026-12-01T00:00:00.000Z' })
+  const timeline = createTimelineStore()
+  const runner = createRunner({ ctx, runs, t: zh, timeline, lang, now: () => '2026-12-01T00:00:00.000Z' })
+  t.after(() => timeline.dispose())
   const followups = []
   const injected = []
   const agent = {
@@ -63,21 +66,21 @@ function harness(t, { toolResult } = {}) {
     inject: (message) => injected.push(message),
   }
   const handler = createCommandHandler({ ctx, store, runner, lang })
-  const deps = { ctx, store, runs, runner, lang, version: '0.1.0-test' }
+  const deps = { ctx, store, runs, runner, timeline, lang, version: '0.1.0-test' }
   const call = async (name, method, suffix, { query = '', body } = {}) => {
     const request = new Request(`http://h/api/dsh-workflows${suffix}${query}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }) })
     const response = await wrapHandler(createHandlers(deps)[name], lang)(request)
     return { status: response.status, body: await response.json() }
   }
-  const names = { health: 'health', list: 'list', get: 'get', runs: 'runs', run: 'run', create: 'create', delete: 'remove', promote: 'promote' }
-  const route = (name, options) => call(names[name], ['health', 'list', 'get', 'runs'].includes(name) ? 'GET' : 'POST', '/' + name, options)
+  const names = { health: 'health', list: 'list', get: 'get', runs: 'runs', timeline: 'timeline', run: 'run', create: 'create', delete: 'remove', promote: 'promote' }
+  const route = (name, options) => call(names[name], ['health', 'list', 'get', 'runs', 'timeline'].includes(name) ? 'GET' : 'POST', '/' + name, options)
   const command = (rawInput, overrides = {}) => handler({ agent, rawInput, signal: new AbortController().signal, ...overrides })
   /** A session controller that hands out `agent` for every new session. */
   const provideSessions = () => {
     services.sessionController = { create: async (request) => { provideSessions.created.push(request); return { sessionId: 'session-new' } }, resolveAgent: async () => ({ agent }) }
     provideSessions.created = []
   }
-  return { tmp, project, env, lang, store, runs, executed, ctx, services, runner, followups, injected, agent, handler, deps, route, command, provideSessions }
+  return { tmp, project, env, lang, store, runs, executed, ctx, services, runner, timeline, followups, injected, agent, handler, deps, route, command, provideSessions }
 }
 
 test('plugin: /workflow list renders project first with descriptions and usage', async (t) => {
@@ -582,6 +585,99 @@ test('plugin: routes - malformed bodies and unexpected throws', async (t) => {
   assert.equal(failed.body.error.message, '内部错误：unexpected')
 })
 
+/** What `dsh-user-approval` throws when a tool call needs approval and no turn is open (its `request()` refuses an idle ask). */
+const APPROVAL_OUTSIDE_TURN = 'approval.request() outside an open turn: the approval/asked + approval/decided audit pair must be turn-enclosed (a bare event between turns is crash-tail garbage on reload). Ask from inside the turn that needs the decision.'
+/** The tool result the pipeline makes of it (`toolErrorResult`): an error result with the message and no error identity. */
+const approvalFailure = (message = APPROVAL_OUTSIDE_TURN) => ({ isError: true, content: [{ type: 'text', text: `Error: ${message}` }], error: { message } })
+
+test('plugin: when the direct start fails for approval, the command hands the run to the Agent', async (t) => {
+  const h = harness(t, { toolResult: () => approvalFailure() })
+  h.store.save(h.project, 'review', FILE)
+  const result = await h.command('review focus="on errors"')
+  assert.deepEqual(result, { kind: 'success', text: zh('ok.approvalHandoff', { name: 'review' }) })
+  assert.equal(h.executed.length, 1)
+  assert.equal(h.followups.length, 1)
+  const message = h.followups[0]
+  assert.equal(message.role, 'user')
+  const text = message.content[0].text
+  assert.ok(text.startsWith('当前会话的权限模式要求对工作流运行进行审批，所以没法由命令直接启动。请你现在用 workflow 工具运行已保存的工作流「review」'), text)
+  assert.ok(text.includes(`- script：用读取工具打开文件 ${h.store.get(h.project, 'review').path}，把它的全部原文一字不改地作为 script 参数；`))
+  assert.ok(text.includes(`- meta：${JSON.stringify({ name: 'review', description: 'reviews the code', whenToUse: 'before merging' })}`))
+  assert.ok(text.includes('- args：{"focus":"on errors","maxRounds":2}'))
+  assert.ok(text.includes('- run_in_background: true'))
+  // Nothing ran, so there is no run record and no injected context.
+  assert.equal(h.runs.list().length, 0)
+  assert.equal(h.injected.length, 0)
+})
+
+test('plugin: other approval outcomes are a failed start, not a handoff', async (t) => {
+  const rejected = { isError: true, content: [{ type: 'text', text: 'Error: the user rejected tool "workflow"' }], error: { message: 'the user rejected tool "workflow"', info: { name: 'ApprovalError', code: 'APPROVAL_REJECTED' } } }
+  const h = harness(t, { toolResult: () => rejected })
+  h.store.save(h.project, 'review', FILE)
+  const result = await h.command('review focus=x')
+  assert.equal(result.kind, 'error')
+  assert.equal(result.text, '工作流启动失败：the user rejected tool "workflow"')
+  assert.equal(h.followups.length, 0)
+  assert.equal(h.runs.list()[0].status, 'failed')
+  // No approval channel at all: the Agent could not get a prompt either.
+  const unavailable = harness(t, { toolResult: () => approvalFailure('tool "workflow" requires approval, but no approval channel is available') })
+  unavailable.store.save(unavailable.project, 'review', FILE)
+  assert.equal((await unavailable.command('review focus=x')).kind, 'error')
+  assert.equal(unavailable.followups.length, 0)
+  // A handoff whose message the Agent refuses is reported as a failed start with both reasons.
+  const refusing = harness(t, { toolResult: () => approvalFailure() })
+  refusing.store.save(refusing.project, 'review', FILE)
+  const refused = await refusing.command('review focus=x', { agent: { ...refusing.agent, followup: () => { throw new Error('agent disposed') } } })
+  assert.equal(refused.kind, 'error')
+  assert.equal(refused.text, `工作流启动失败：${APPROVAL_OUTSIDE_TURN} (agent disposed)`)
+  assert.equal(refusing.runs.list()[0].status, 'failed')
+})
+
+test('plugin: routes - a run that needs approval is handed to the new session\'s Agent', async (t) => {
+  const h = harness(t, { toolResult: () => approvalFailure() })
+  h.store.save(h.project, 'review', FILE)
+  h.provideSessions()
+  const response = await h.route('run', { body: { cwd: h.project, name: 'review', args: { focus: 'x' } } })
+  assert.deepEqual(response, { status: 200, body: { ok: true, handoff: true, sessionId: 'session-new' } })
+  assert.equal(h.followups.length, 1)
+  assert.equal(h.injected.length, 0)
+  assert.equal(h.runs.list().length, 0)
+})
+
+test('plugin: routes - the timeline of a plugin-started run', async (t) => {
+  const h = harness(t)
+  h.store.save(h.project, 'echo', FILE)
+  // Engine events of a run the plugin did not start are never served; a missing id is a bad request.
+  h.timeline.onEvent('workflow/start', { id: 'theirs', meta: { name: 'theirs' } })
+  assert.equal((await h.route('timeline', { query: '?runId=theirs' })).status, 404)
+  assert.equal((await h.route('timeline', { query: '' })).status, 400)
+  assert.equal((await h.route('timeline', { query: '?runId=%20' })).status, 400)
+  assert.deepEqual((await h.route('timeline', { query: '?runId=nope' })), { status: 404, body: { error: { code: 'not_found', message: zh('err.timelineMissing') } } })
+  // While the tool call is pending the engine already reports events for run-1; the runner claims the id afterwards.
+  h.ctx.tools.execute = async (input) => {
+    h.timeline.onEvent('workflow/start', { id: 'run-1', meta: { name: 'echo' } })
+    h.timeline.onEvent('workflow/phase', { id: 'run-1' }, '审查')
+    h.timeline.onEvent('workflow/agent-start', { id: 'run-1' }, { seq: 1, label: 'reviewer', phase: '审查', childId: 'child-1' })
+    h.timeline.onEvent('workflow/agent-end', { id: 'run-1' }, { seq: 1, label: 'reviewer', phase: '审查', outcome: 'completed' })
+    h.timeline.onEvent('workflow/log', { id: 'run-1' }, 'echo run')
+    return { results: [{ callId: input.calls[0].id, result: { isError: false, value: { kind: 'background', jobId: 'job-1', runId: 'run-1' } } }] }
+  }
+  await h.command('echo focus=x')
+  const response = await h.route('timeline', { query: '?runId=run-1' })
+  assert.equal(response.status, 200)
+  assert.deepEqual(Object.keys(response.body).sort(), ['agents', 'log', 'name', 'phases', 'runId', 'startedAt', 'status'])
+  assert.equal(response.body.runId, 'run-1')
+  assert.equal(response.body.name, 'echo')
+  assert.equal(response.body.status, 'running')
+  assert.match(response.body.startedAt, /^\d{4}-\d{2}-\d{2}T/)
+  assert.equal(response.body.log.length, 1)
+  assert.equal(response.body.log[0].message, 'echo run')
+  assert.match(response.body.log[0].t, /^\d{4}-\d{2}-\d{2}T/)
+  assert.deepEqual(response.body.phases.map((phase) => [phase.key, phase.title, phase.agents.length]), [['phase-1', '审查', 1]])
+  assert.equal(response.body.phases[0].agents[0].childId, 'child-1')
+  assert.equal(response.body.phases[0].agents[0].status, 'completed')
+})
+
 test('plugin: routes register on the connection service, or are skipped without one', (t) => {
   const registered = []
   const disposers = []
@@ -593,7 +689,7 @@ test('plugin: routes register on the connection service, or are skipped without 
   const dispose = registerRoutes(ctx, { ctx, store: createStore({ env: { DSH_HOME: tmp } }), runs: new RunStore({ dir: tmp, retryDelays: [60_000] }), runner: {}, lang: { current: 'en' }, version: 'v' })
   assert.deepEqual(registered.map((route) => `${route.methods.join(',')} ${route.path}`), [
     'GET /api/dsh-workflows/health', 'GET /api/dsh-workflows/list', 'GET /api/dsh-workflows/get', 'GET /api/dsh-workflows/runs',
-    'POST /api/dsh-workflows/run', 'POST /api/dsh-workflows/create', 'POST /api/dsh-workflows/delete', 'POST /api/dsh-workflows/promote',
+    'GET /api/dsh-workflows/timeline', 'POST /api/dsh-workflows/run', 'POST /api/dsh-workflows/create', 'POST /api/dsh-workflows/delete', 'POST /api/dsh-workflows/promote',
   ])
   assert.ok(registered.every((route) => route.requestBody === 'buffered' && typeof route.fetch === 'function'))
   assert.equal(registerRoutes({ get: () => undefined }, {}), undefined)

@@ -1,6 +1,6 @@
 {
   "name": "dsh-workflows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DSH-Workflows · 给 DSH 加上 ZCode 那样的工作流：把编排脚本存成文件、带参数重跑、有管理页。 Saved workflows for DeepSeek Harness: store orchestration scripts as files, rerun them with arguments, manage them from one page.",
   "keywords": [
     "dsh",
@@ -36,6 +36,7 @@
     "locale/*.json",
     "icon.svg",
     "docs",
+    "assets/*.png",
     "README.md",
     "README.en.md",
     "LICENSE"

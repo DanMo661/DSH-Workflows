@@ -1,0 +1,74 @@
+/* Stand-in for the sidebar column's own module stylesheet, mock screenshot only (scratch stage for
+   the sidebar-label picture; nothing ships and the guard test never reads this). The rules copy the
+   geometry of dsh-client-ui-sidebar/src/client/SidebarRoot.module.css for the replica that
+   sidebar-fixtures.cjs builds, so the picture reads like the real sidebar. The `shot-` class names
+   stand in for the build's hashed ones; the replica's own k9XqzL_ names come from the fixture. The
+   two fill values marked stand-in are the Host's own (specific) tokens, which tokens.css lacks. */
+.shot-root {
+  --dsh-sidebar-inline-padding: 8px;
+  --dsh-sidebar-row-padding: 12px;
+  --dsh-sidebar-label-gap: 6px;
+  --dsh-sidebar-paint-inset: 3px;
+  --dsw-specific-sidebar-fill: #f7f8fa; /* stand-in value */
+  --dsw-alias-button-elevated-fill: #ffffff; /* stand-in value */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px var(--dsh-sidebar-inline-padding);
+  box-sizing: border-box;
+  background: var(--dsw-specific-sidebar-fill);
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  border-right: 0.5px solid var(--dsw-alias-border-l3);
+}
+body[data-ds-dark-theme] .shot-root { --dsw-specific-sidebar-fill: #1a1b1e; --dsw-alias-button-elevated-fill: #2b2c2f; } /* stand-in values */
+.shot-root.shot-collapsed { padding: 18px 10px 6px; }
+
+.shot-logoRow { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 60px; padding: 8px 0 8px 8px; margin-bottom: 0; box-sizing: border-box; overflow: hidden; }
+.shot-collapsed .shot-logoRow { height: 36px; padding: 0; margin-bottom: 12px; justify-content: flex-start; overflow: visible; }
+.shot-brand { flex: 1; min-width: 0; display: inline-flex; align-items: center; overflow: hidden; padding: 0; border: none; background: transparent; color: inherit; cursor: pointer; }
+.shot-brandIdentity { display: inline-flex; align-items: center; gap: 5px; height: 24px; min-width: 0; }
+.shot-brandMark { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--dsw-alias-state-business-primary); }
+.shot-brandName { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 24px; font-size: 18px; font-weight: 600; line-height: 24px; letter-spacing: 0.04em; }
+.shot-iconButton { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: none; border-radius: var(--dsw-radius-sm); padding: 0; background: transparent; cursor: pointer; color: var(--dsw-alias-label-secondary); }
+.shot-collapsed .shot-iconButton { width: 36px; height: 36px; border-radius: var(--dsw-radius-md); color: var(--dsw-alias-label-primary); }
+
+.shot-newSessionRow { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 calc(var(--dsh-sidebar-paint-inset) + 1px); }
+.shot-collapsed .shot-newSessionRow { flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 12px; }
+.shot-newSession { container-type: inline-size; position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 0; height: 38px; padding: 8px 12px; margin: 0; box-sizing: border-box; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-button-elevated-fill); color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; font-weight: 500; line-height: 22px; cursor: pointer; overflow: hidden; }
+.shot-collapsed .shot-newSession { flex: none; width: 36px; height: 36px; padding: 0; margin: 0; gap: 0; border-color: transparent; background: transparent; }
+.shot-newSessionLabelMask { flex: 1; min-width: 0; }
+.shot-newSessionContent { display: flex; width: 100cqw; align-items: center; justify-content: center; gap: 6px; }
+.shot-newSessionContent > svg { flex: none; }
+
+.shot-scrollRegion { margin-top: 4px; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.shot-collapsed .shot-scrollRegion { margin-top: 0; }
+.shot-scrollArea { flex: 1; min-height: 0; display: grid; grid-template-columns: 4px minmax(0, 1fr) calc(var(--dsh-sidebar-inline-padding) - 2px); grid-template-rows: 8px max-content 2px max-content; align-content: start; margin-left: -4px; margin-right: calc(2px - var(--dsh-sidebar-inline-padding)); overflow-x: hidden; overflow-y: auto; }
+.shot-collapsed .shot-scrollArea { display: flex; flex-direction: column; margin: 0; padding: 0; overflow: visible; }
+
+/* The panel list and its rows: the replica's own (hashed-looking) names. */
+.k9XqzL_panelList { grid-column: 2; grid-row: 2; flex: none; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.shot-collapsed .k9XqzL_panelList { gap: 12px; margin-bottom: 12px; }
+.k9XqzL_panelEntry { position: relative; display: flex; border-inline: var(--dsh-sidebar-paint-inset) solid transparent; border-radius: var(--dsw-radius-md); background-clip: padding-box; }
+.shot-collapsed .k9XqzL_panelEntry { border-inline: 0; }
+.k9XqzL_panelEntryWide > *:first-child { flex: 1; min-width: 0; }
+.k9XqzL_panelEntryWide .k9XqzL_panelRow { width: 100%; margin: 0; border-inline: 0; padding-right: 38px; background: transparent; }
+.k9XqzL_panelEntryActive { background-color: var(--dsw-alias-interactive-bg-hover); }
+.k9XqzL_panelRow { display: flex; align-items: center; gap: var(--dsh-sidebar-label-gap); margin: 0; min-height: 32px; padding: 5px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset)); box-sizing: border-box; border: none; border-inline: var(--dsh-sidebar-paint-inset) solid transparent; border-radius: var(--dsw-radius-md); background: transparent; background-clip: padding-box; color: var(--dsw-alias-label-primary); font: inherit; line-height: 22px; text-align: left; cursor: pointer; }
+.shot-collapsed .k9XqzL_panelRow { width: 36px; height: 36px; justify-content: center; margin: 0; border-inline: 0; background-clip: border-box; padding: 0; color: var(--dsw-alias-label-primary); }
+.k9XqzL_panelGlyph { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.k9XqzL_panelTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k9XqzL_panelUnpin { position: absolute; right: 0; top: 2px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-caption); cursor: pointer; opacity: 0; }
+
+/* The workspace seat below the panels belongs to another plugin; a plain stand-in for the picture. */
+.shot-regionArea { grid-column: 2; grid-row: 4; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.shot-collapsed .shot-regionArea { flex: 1; }
+.shot-workspace { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border-radius: var(--dsw-radius-md); font-weight: 500; }
+.shot-workspace svg { flex: none; color: var(--dsw-alias-label-tertiary); }
+.shot-session { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px 0 21px; border-radius: var(--dsw-radius-md); color: var(--dsw-alias-label-secondary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shot-session svg { flex: none; color: var(--dsw-alias-label-caption); }
+.shot-railWorkspace { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--dsw-alias-label-primary); }
+.shot-footArea { flex: none; display: flex; flex-direction: column; padding-top: 8px; }
+.shot-collapsed .shot-footArea { align-items: center; }
+.shot-settings { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px; border-radius: var(--dsw-radius-md); color: var(--dsw-alias-label-primary); }
+.shot-collapsed .shot-settings { width: 36px; height: 36px; justify-content: center; padding: 0; }
