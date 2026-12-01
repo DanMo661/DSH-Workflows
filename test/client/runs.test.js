@@ -26,7 +26,7 @@ it('run history lists time, status, arguments and a session action for every rec
     ['运行中', 'dwf-status dwf-status--running'],
     ['失败', 'dwf-status dwf-status--failed'],
     ['已完成', 'dwf-status dwf-status--completed'],
-    ['已取消', 'dwf-status dwf-status--cancelled'],
+    ['已停止', 'dwf-status dwf-status--cancelled'],
   ]);
   assert.equal(running.querySelector('.dwf-args').textContent, '{"focus":"auth","maxRounds":3,"strict":true}');
   assert.equal(failed.querySelector('.dwf-args').textContent, '{"focus":"api"}');
@@ -181,6 +181,6 @@ it('relative time follows the UI language and the records order stays newest fir
   const english = env.qa('.dwf-runRelative', history()).map((node) => node.textContent);
   assert.match(english[0], /day ago$|days ago$|^just now$|hours? ago$|^yesterday$/);
   assert.deepEqual(env.qa('thead th', history()).map((cell) => cell.textContent), ['Time', 'Status', 'Arguments', 'Session']);
-  assert.deepEqual(env.qa('.dwf-status', history()).map((badge) => badge.textContent), ['Running', 'Failed', 'Completed', 'Cancelled']);
+  assert.deepEqual(env.qa('.dwf-status', history()).map((badge) => badge.textContent), ['Running', 'Failed', 'Completed', 'Stopped']);
   assert.equal(env.qa('.dwf-args', history())[2].textContent, 'no arguments');
 });

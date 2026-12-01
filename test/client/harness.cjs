@@ -95,6 +95,7 @@ function createEnv(options = {}) {
     sessions: options.sessions === undefined ? fixtures.sessions : options.sessions,
   };
   const disposers = [];
+  const fibers = []; // what ctx.inject answered, so that a test can see them released
   const entries = [];
   const dictionaries = Object.create(null);
   const localeRegistrations = [];
@@ -146,12 +147,24 @@ function createEnv(options = {}) {
       disposers.push(done);
       return done;
     },
+    // cordis 4: the callback runs with the services it names, and ctx.inject answers a Fiber, which
+    // goes away through dispose() (running the callback's own disposer); it is never a plain function.
     inject(deps, callback) {
       const scope = {};
       for (const name of deps) scope[name] = services[name];
       const dispose = callback(scope);
       const done = typeof dispose === 'function' ? dispose : () => {};
-      return done;
+      const fiber = {
+        deps,
+        disposed: false,
+        dispose() {
+          if (fiber.disposed) return;
+          fiber.disposed = true;
+          done();
+        },
+      };
+      fibers.push(fiber);
+      return fiber;
     },
     get(name) { return services[name]; },
     locale: {
@@ -211,7 +224,7 @@ function createEnv(options = {}) {
 
   const env = {
     win, document: win.document, React, h, act, ctx, entries, calls, openCalls, routes, consoleMessages, dictionaries, localeRegistrations,
-    registration, plugin,
+    registration, plugin, fibers, services,
     t: ctx.locale.bind(NS),
     async flush(rounds = 4) { for (let round = 0; round < rounds; round += 1) await act(async () => { await sleep(0); }); },
     async waitFor(predicate, { timeout = 2000 } = {}) {
@@ -289,6 +302,7 @@ function createEnv(options = {}) {
     async dispose() {
       await env.unmount();
       for (const dispose of disposers.splice(0).reverse()) dispose();
+      for (const fiber of fibers.splice(0).reverse()) fiber.dispose();
       globalThis.fetch = savedFetch;
       console.error = savedConsole.error;
       console.warn = savedConsole.warn;

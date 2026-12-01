@@ -110,7 +110,7 @@ it('registers a second shell.overlay entry with the same inject face as the inte
   assert.equal(entry.options.name, 'shell.overlay');
   assert.equal(entry.options.order, 101);
   assert.equal(entry.options.locale, NS);
-  assert.deepEqual(Object.keys(entry.options.inject()).sort(), ['api', 'canOpenSession', 'officialTitle', 'onModeChange', 'openSession', 'reportSidebar']);
+  assert.deepEqual(Object.keys(entry.options.inject()).sort(), ['api', 'canOpenSession', 'integratorMode', 'officialTitle', 'onModeChange', 'openSession', 'reportSidebar']);
   const overlays = env.entries.filter((candidate) => candidate.alive && candidate.options.name === 'shell.overlay');
   assert.deepEqual(overlays.map((candidate) => candidate.options.id), [INTEGRATOR, ENTRY]);
   assert.deepEqual(state(), { mode: 'idle', reason: '' }, 'nothing is reported before it mounts');
@@ -290,15 +290,16 @@ it('a language switch: our copy follows, the row is found again through the new 
 });
 
 it('the Host dictionary decides the spelling it looks for; the shipped ones are the fallback', async () => {
-  // A language neither shipped spelling knows, read through schedule.manager.
-  await prepareSidebar({ lang: 'ja', label: '自動化タスク', dictionaries: { [sidebar.NS]: { ja: { title: '自動化タスク' } } } });
+  // A language neither shipped spelling knows, read through schedule.manager: the key the sidebar
+  // entry itself is registered with (`panel`), not the page's own `title`.
+  await prepareSidebar({ lang: 'ja', label: '自動化タスク', dictionaries: { [sidebar.NS]: { ja: { panel: '自動化タスク', title: '自動化タスクのページ' } } } });
   await mount();
   assert.deepEqual(titleText(), [OURS_EN], 'our copy falls back to English, as every dictionary read does');
   assert.equal(row().getAttribute('aria-label'), OURS_EN);
   assert.deepEqual(state(), INTEGRATED);
 
-  // A dictionary without that key answers nothing: the shipped Chinese spelling finds the row.
-  await prepareSidebar({ dictionaries: { [sidebar.NS]: { zh: {} } } });
+  // A dictionary without that key answers nothing (the page title is not the row's name): the shipped Chinese spelling finds the row.
+  await prepareSidebar({ dictionaries: { [sidebar.NS]: { zh: { title: '任务页面' } } } });
   await mount();
   assert.deepEqual(titleText(), [OURS]);
   assert.equal(row().getAttribute('aria-label'), OURS);
@@ -447,4 +448,62 @@ it('without a diagnostics sink the row is still relabelled', async () => {
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
   await env.unmount();
   assert.equal(row().getAttribute('aria-label'), sidebar.TITLE_ZH);
+});
+
+const RELEASED = { mode: 'released', reason: 'the Tasks page is in the fallback mode' };
+
+it('in the fallback mode (standalone) the row is the Host\'s again: no tab is promised, no new name; integrated brings ours back', async () => {
+  await prepareSidebar({ active: true, others: true });
+  const before = host.outerHTML;
+  await mount();
+  assert.deepEqual(titleText(), [OURS]);
+  assert.deepEqual(state(), INTEGRATED);
+  // The integrator gives up on the Tasks page header: our page then opens from its own sidebar entry.
+  const injected = env.entry('shell.overlay', INTEGRATOR).options.inject();
+  assert.equal(injected.integratorMode.getSnapshot(), 'idle');
+  await act(async () => { injected.onModeChange('standalone', 'tasks page header not found'); });
+  await env.flush();
+  assert.equal(injected.integratorMode.getSnapshot(), 'standalone');
+  assert.deepEqual(titleText(), [], 'our title is gone');
+  assert.equal(slots(), 0, 'and its slot');
+  assert.equal(row(1).getAttribute('aria-label'), sidebar.TITLE_ZH, 'the accessible name is the Host\'s');
+  assert.equal(official(row(1)).hasAttribute(HIDE), false, 'the official title shows again');
+  assert.equal(host.outerHTML, before, 'the row as the Host wrote it');
+  assert.deepEqual(state(), RELEASED);
+  assert.deepEqual(env.win.__dshWorkflows, { mode: 'standalone', reason: 'tasks page header not found', sidebar: RELEASED });
+  // The list re-renders while the fallback lasts: the row is left alone all the same.
+  await rerender(() => row(0).setAttribute('aria-current', 'page'));
+  assert.deepEqual(titleText(), []);
+  assert.equal(row(1).getAttribute('aria-label'), sidebar.TITLE_ZH);
+  // A Tasks page that shows the tab brings our name back.
+  await act(async () => { injected.onModeChange('integrated'); });
+  await env.flush();
+  assert.deepEqual(titleText(), [OURS]);
+  assert.equal(row(1).getAttribute('aria-label'), OURS);
+  assert.deepEqual(state(), INTEGRATED);
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+});
+
+it('without a Tasks row for longer than the grace period the workflows page gets a sidebar entry; the row back, the entry goes', async () => {
+  // Five real seconds: the grace period is a single timer of the wall clock, and React's act does
+  // not flush a mount under mocked timers.
+  env = createEnv();
+  await mount();
+  assert.equal(state().mode, 'missing', 'no Tasks row anywhere');
+  assert.equal(env.entry('sidebar.panellist'), undefined, 'nothing premature');
+  assert.equal(await env.waitFor(() => env.entry('sidebar.panellist') !== undefined, { timeout: 8000 }), true, 'registered after five seconds without the row');
+  const fallback = env.entry('sidebar.panellist');
+  assert.equal(fallback.options.id, 'workflows');
+  assert.equal(fallback.options.order, 11);
+  assert.equal(fallback.options.label(), '工作流');
+  assert.deepEqual(env.win.__dshWorkflows, { mode: 'idle', reason: '', sidebar: { mode: 'missing', reason: env.win.__dshWorkflows.sidebar.reason } });
+
+  // The Automations page arrives: the row is found and relabelled, and the stand-in entry leaves.
+  host = sidebar.buildSidebar(env.document);
+  env.document.body.appendChild(host);
+  assert.equal(await env.waitFor(() => state().mode === 'integrated', { timeout: 2500 }), true, 'picked up by the poll');
+  assert.deepEqual(titleText(), [OURS]);
+  assert.equal(env.entry('sidebar.panellist'), undefined, 'the Tasks row is the way in again');
+  await env.unmount();
+  assert.equal(host.outerHTML, sidebar.buildSidebar(env.document).outerHTML, 'byte for byte');
 });

@@ -127,7 +127,7 @@
       'status.running': 'Running',
       'status.completed': 'Completed',
       'status.failed': 'Failed',
-      'status.cancelled': 'Cancelled',
+      'status.cancelled': 'Stopped',
       'status.unknown': 'Unknown',
       'time.locale': 'en-US',
       'time.justNow': 'just now',
@@ -322,7 +322,7 @@
       'status.running': '运行中',
       'status.completed': '已完成',
       'status.failed': '失败',
-      'status.cancelled': '已取消',
+      'status.cancelled': '已停止',
       'status.unknown': '未知',
       'time.locale': 'zh-CN',
       'time.justNow': '刚刚',
@@ -396,7 +396,7 @@
       'timeline.missing': '这次运行没有时间线数据',
       'timeline.missing.hint': '时间线只保存在服务的内存里，插件重启后就没有了。',
       'timeline.started': '开始时间',
-      'timeline.duration': '时长',
+      'timeline.duration': '耗时',
       'timeline.runningFor': '已运行 {duration}',
       'timeline.duration.seconds': '{s} 秒',
       'timeline.duration.minutes': '{m} 分 {s} 秒',
@@ -2050,6 +2050,8 @@ select.dwf-input{cursor:pointer}
 
         useEffect(() => {
           if (!active) {
+            // A dialog left open on this panel does not come back with it.
+            c.setDialog(null);
             integration.current.dispose();
             setAnchors(null);
             setTab('automations');
@@ -2065,10 +2067,12 @@ select.dwf-input{cursor:pointer}
             if (!found) return false;
             setAnchors((prev) => (sameSlots(prev, found) ? prev : found));
             if (!observer) {
-              // A Tasks-page re-render that rebuilds the heading, the content column or the page
-              // root drops a slot: put it back as soon as that happens.
+              // A Tasks-page re-render that rebuilds the heading, the content column, the page
+              // root or what holds it drops a slot: put it back as soon as that happens.
               observer = new MutationObserver(() => { if (!stopped) attempt(); });
-              for (const node of [found.section, found.row, found.content]) observer.observe(node, { childList: true });
+              for (const node of [found.section.parentNode, found.section, found.row, found.content]) {
+                if (node) observer.observe(node, { childList: true });
+              }
             }
             enter('integrated');
             return true;
@@ -2493,7 +2497,7 @@ select.dwf-input{cursor:pointer}
         // The saved workflow is read for the Session's folder: the owner prop `cwd` when the Chat
         // flow passes it, else what the Session list knows about this Session.
         const sessionCwd = useSessions ? useSessions((sessions) => cardSessionCwd(sessions, sessionId)) : '';
-        const canStop = stopState ? React.useSyncExternalStore(stopState.subscribe, stopState.getSnapshot) : false;
+        const canStop = stopState ? Boolean(React.useSyncExternalStore(stopState.subscribe, stopState.getSnapshot)) : false;
         // The Host's timeline for this run: node facts alone while it loads, or for good after a 404.
         const timeline = useResource((signal) => api.timeline(runId, signal), { enabled: Boolean(runId), key: runId });
         const live = timeline.data && typeof timeline.data === 'object' ? timeline.data : null;
@@ -2503,14 +2507,21 @@ select.dwf-input{cursor:pointer}
         const now = useTick(running ? CARD_TICK_MS : null);
         const lang = typeof getLang === 'function' ? getLang() : 'en';
         const bodyId = React.useId();
-        // Every two seconds while the run is live, and once more when it ends.
-        const wasRunning = useRef(running);
+        // Every two seconds while the run is live, and once more whenever its status changes. A run
+        // the Host keeps no timeline for answers not_found (the model started it itself): it is not
+        // polled; only a change of the node's own status makes the card look again.
+        const notFound = timeline.status === 'error' && Boolean(timeline.error) && timeline.error.code === 'not_found';
+        const missing = useRef(false); // stays on across the reload a status change asks for, until a timeline arrives
+        if (notFound) missing.current = true;
+        else if (timeline.status === 'ready') missing.current = false;
         const retry = timeline.retry;
+        const statusSeen = useRef(run.status);
         useEffect(() => {
-          if (wasRunning.current && !running) retry();
-          wasRunning.current = running;
-        }, [running, retry]);
-        useInterval(running && visible ? CARD_POLL_MS : null, retry);
+          if (statusSeen.current === run.status) return;
+          statusSeen.current = run.status;
+          retry();
+        }, [run.status, retry]);
+        useInterval(running && visible && !missing.current ? CARD_POLL_MS : null, retry);
 
         // Expanded while running by default; afterwards the user's choice stands, and the choice
         // is remembered for this node in this Session across remounts (CONTRACT §6.1).
@@ -2665,30 +2676,69 @@ select.dwf-input{cursor:pointer}
       // Registers the card. Nothing is registered (and the official node stays) when the slot
       // cannot be taken; a card that fails to render withdraws the same way.
       function installRunCard(ctx, deps) {
-        const services = { remote: undefined };
+        const services = { subagents: undefined };
         const listeners = new Set();
+        // Whether Stop can be offered. `remote.subagents` is a cordis service: a read on it is checked
+        // against the inject of whoever reads, so the snapshot taken at render time is guarded too.
+        const canInterrupt = () => {
+          const subagents = services.subagents;
+          return Boolean(subagents && (typeof subagents.interruptByUser === 'function' || typeof subagents.interruptByParent === 'function'));
+        };
         const stopState = {
-          getSnapshot: () => Boolean(services.remote && services.remote.subagents
-            && (typeof services.remote.subagents.interruptByUser === 'function' || typeof services.remote.subagents.interruptByParent === 'function')),
+          // Never throws at render time: a service that cannot be read answers null, which is no Stop.
+          getSnapshot: () => {
+            try {
+              return canInterrupt();
+            } catch (error) {
+              return null;
+            }
+          },
           subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
         };
-        let releaseRemote = () => {};
+        // The subagents namespace of an injected scope, or undefined when there is none. Never throws.
+        const subagentsOf = (scope) => {
+          try {
+            const remote = scope.remote;
+            return remote ? remote.subagents : undefined;
+          } catch (error) {
+            console.warn('[' + PLUGIN_ID + '] remote.subagents cannot be read; the run card offers no Stop button', error);
+            return undefined;
+          }
+        };
+        let remoteFiber = null;
         if (typeof ctx.inject === 'function') {
-          // `remote` is optional: without it the cards simply offer no Stop button.
-          releaseRemote = ctx.inject(['remote'], (scope) => {
-            services.remote = scope.remote;
+          // `remote.subagents` is a service of its own (one per Remote namespace) and optional: while
+          // it is not there, or once it goes, the cards simply offer no Stop button.
+          remoteFiber = ctx.inject(['remote', 'remote.subagents'], (scope) => {
+            services.subagents = subagentsOf(scope);
             for (const listener of [...listeners]) listener();
             return () => {
-              services.remote = undefined;
+              services.subagents = undefined;
               for (const listener of [...listeners]) listener();
             };
-          }) || releaseRemote;
+          });
         }
+        // Lets the Remote subscription go. ctx.inject answers a Fiber (cordis 4), which is released
+        // through dispose() and settles on its own; a plain disposer is simply called.
+        const releaseRemote = () => {
+          const handle = remoteFiber;
+          remoteFiber = null;
+          if (!handle) return;
+          try {
+            const settled = typeof handle.dispose === 'function' ? handle.dispose() : (typeof handle === 'function' ? handle() : undefined);
+            if (settled && typeof settled.catch === 'function') {
+              settled.catch((error) => { console.warn('[' + PLUGIN_ID + '] the remote subscription did not release', error); });
+            }
+          } catch (error) {
+            console.warn('[' + PLUGIN_ID + '] the remote subscription did not release', error);
+          }
+        };
         // Stop one running subagent of this run. Never throws; answers `{ ok: true }` or `{ ok: false, message }`.
         const stopSubagent = async (sessionId, childId) => {
-          const subagents = services.remote && services.remote.subagents;
+          let subagents = null;
           let result = null;
           try {
+            subagents = services.subagents || null;
             // DSH 0.2.2-rc.5 answers `{ accepted: true }`; earlier Hosts only know interruptByParent.
             if (subagents && typeof subagents.interruptByUser === 'function') result = await subagents.interruptByUser(childId);
             else if (subagents && typeof subagents.interruptByParent === 'function') result = await subagents.interruptByParent(childId, sessionId, 'continuable');
@@ -2717,11 +2767,35 @@ select.dwf-input{cursor:pointer}
           if (dispose) dispose();
           dispose = null;
         };
+        const component = (props) => h(RunCardBoundary, { abdicate }, h(WorkflowRunCard, props));
+        // Who holds our seat: the entry an outlet renders for our key (null when nobody does), or
+        // undefined when the registry cannot say (no such query, or it throws).
+        const seatHolder = () => {
+          try {
+            if (!ctx.slots || typeof ctx.slots.entriesOfSlot !== 'function') return undefined;
+            const winners = ctx.slots.entriesOfSlot(CARD_SLOT) || [];
+            return winners.find((entry) => entry && entry.options && entry.options.key === CARD_KEY) || null;
+          } catch (error) {
+            return undefined;
+          }
+        };
         try {
-          dispose = ctx.slots.inject(CARD_SLOT, () => ctx.slots.register(
-            { name: CARD_SLOT, key: CARD_KEY, priority: CARD_PRIORITY, locale: NS, inject },
-            (props) => h(RunCardBoundary, { abdicate }, h(WorkflowRunCard, props)),
-          ));
+          dispose = ctx.slots.inject(CARD_SLOT, () => {
+            const before = seatHolder();
+            const unregister = ctx.slots.register(
+              { name: CARD_SLOT, key: CARD_KEY, priority: CARD_PRIORITY, locale: NS, inject },
+              component,
+            );
+            // A keyed slot renders one entry per key. One that was there first and keeps the seat (a
+            // smaller priority) would leave ours registered but never drawn: stand back instead.
+            const after = seatHolder();
+            if (after && after === before && after.component !== component && after.inject !== inject) {
+              unregister();
+              console.warn('[' + PLUGIN_ID + '] ' + CARD_SLOT + '/' + CARD_KEY + ' is held by another entry; the workflow run card stands back');
+              return () => {};
+            }
+            return unregister;
+          });
         } catch (error) {
           // The slot is gone or refuses the key: nothing is registered and the official node stays.
           console.warn('[' + PLUGIN_ID + '] ' + CARD_SLOT + ' is not available for the workflow run card', error);
@@ -3125,23 +3199,43 @@ select.dwf-input{cursor:pointer}
           found = null;
         }
 
-        return { apply, tick, dispose };
+        return { apply, tick, release, dispose };
       }
 
       // Resident in `shell.overlay` and at work on every panel (the sidebar is visible
       // everywhere). It holds the slot node our title renders into and reports what it sees
-      // through reportSidebar: integrated, narrow, missing, and idle once it unmounts.
+      // through reportSidebar: integrated, narrow, missing, released (the Tasks page is in the
+      // fallback mode, which shows no tab, so the row keeps the Host's name), and idle once it
+      // unmounts.
+      const NO_MODE = { getSnapshot: () => 'idle', subscribe: () => () => {} };
       function SidebarLabel(props) {
         const t = props.t || identity;
         const label = t('sidebar.title');
         const [slot, setSlot] = useState(null); // the node our title renders into; null in the rail form
         const integration = useRef(null);
         const reported = useRef(''); // the last state sent to the diagnostics
+        // The integrator's mode, live: 自动化与工作流 promises a tab, so in the fallback (standalone)
+        // the row is the Host's again.
+        const modeSource = props.integratorMode || NO_MODE;
+        const standalone = React.useSyncExternalStore(modeSource.subscribe, modeSource.getSnapshot) === 'standalone';
         // What the DOM work reads, always from the render on screen (a language switch re-renders us).
         const latest = useRef({});
-        latest.current = { label, titles: scheduleTitles(props.officialTitle), report: typeof props.reportSidebar === 'function' ? props.reportSidebar : null };
+        latest.current = {
+          label, standalone,
+          titles: scheduleTitles(props.officialTitle),
+          report: typeof props.reportSidebar === 'function' ? props.reportSidebar : null,
+        };
         const sync = useCallback(() => {
           const current = latest.current;
+          if (current.standalone) {
+            integration.current.release();
+            setSlot(null);
+            const state = 'released';
+            if (!current.report || reported.current === state) return;
+            reported.current = state;
+            current.report('released', 'the Tasks page is in the fallback mode');
+            return;
+          }
           const outcome = integration.current.apply(current);
           const node = outcome.slot || null;
           setSlot((prev) => (prev === node ? prev : node));
@@ -3163,8 +3257,9 @@ select.dwf-input{cursor:pointer}
             if (latest.current.report) latest.current.report('idle', '');
           };
         }, [sync]);
-        // Our own copy may change without the Host touching the row (a dictionary reload).
-        useEffect(() => { if (integration.current) sync(); }, [label, sync]);
+        // Our own copy may change without the Host touching the row (a dictionary reload), and so
+        // may the integrator's mode.
+        useEffect(() => { if (integration.current) sync(); }, [label, standalone, sync]);
 
         if (!slot) return null;
         return ReactDOM.createPortal(h('span', { className: 'dwf-sidebar-title' }, label), slot);
@@ -3220,40 +3315,90 @@ select.dwf-input{cursor:pointer}
           // 'standalone' (own sidebar entry, because the Tasks page header could not be found),
           // 'searching' or 'idle'. Readable through window.__dshWorkflows() for a live check.
           const diagnostics = { mode: 'idle', reason: '', sidebar: { mode: 'idle', reason: '' } };
-          const reportSidebar = (mode, reason) => {
-            diagnostics.sidebar = { mode, reason: reason || '' };
+          // How long the sidebar may lack the Tasks row before the workflows page gets an entry of
+          // its own: without the Automations page that panel never activates, so the integrator
+          // stays idle and nothing would open the page.
+          const SIDEBAR_GRACE_MS = 5000;
+          const modeListeners = new Set();
+          // The integrator's mode as it changes (a useSyncExternalStore source for the sidebar label).
+          const integratorMode = {
+            getSnapshot: () => diagnostics.mode,
+            subscribe(listener) { modeListeners.add(listener); return () => { modeListeners.delete(listener); }; },
           };
-          let sidebarEntry = null;
+          let sidebarEntry = null; // what withdraws our own sidebar row
+          let entryWhy = ''; // 'standalone': the integrator gave up on the Tasks page header; 'missing': the sidebar has no Tasks row
+          let sidebarMissing = false; // the sidebar label's last word was that there is no Tasks row
+          let missingTimer = null;
+          const clearMissingTimer = () => {
+            if (missingTimer) clearTimeout(missingTimer);
+            missingTimer = null;
+          };
+          ctx.effect(() => () => clearMissingTimer(), PLUGIN_ID + ': sidebar entry');
+          const addSidebarEntry = (why) => {
+            entryWhy = why;
+            if (sidebarEntry) return;
+            sidebarEntry = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+              { name: 'sidebar.panellist', id: PANEL, order: 11, locale: NS, label: () => t('panel') },
+              PanelIcon,
+            ));
+          };
+          const removeSidebarEntry = () => {
+            const dispose = sidebarEntry;
+            sidebarEntry = null;
+            entryWhy = '';
+            if (dispose) dispose();
+          };
           const onModeChange = (mode, reason) => {
             diagnostics.mode = mode;
             diagnostics.reason = reason || '';
-            if (mode === 'standalone' && !sidebarEntry) {
-              sidebarEntry = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
-                { name: 'sidebar.panellist', id: PANEL, order: 11, locale: NS, label: () => t('panel') },
-                PanelIcon,
-              ));
-            } else if (mode !== 'standalone' && sidebarEntry) {
-              const dispose = sidebarEntry;
-              sidebarEntry = null;
-              dispose();
+            for (const listener of [...modeListeners]) listener();
+            if (mode === 'standalone') {
+              addSidebarEntry('standalone');
+            } else if (mode === 'integrated') {
+              // Only a Tasks page that shows the tab makes the entry redundant. `idle` (our own page
+              // is showing, or a conversation) and `searching` keep it, so that the row does not flicker.
+              removeSidebarEntry();
+            } else if (entryWhy === 'missing' && !sidebarMissing) {
+              removeSidebarEntry(); // it stood in for the Tasks row, and the row is back
+            }
+          };
+          const reportSidebar = (mode, reason) => {
+            diagnostics.sidebar = { mode, reason: reason || '' };
+            if (mode !== 'idle') sidebarMissing = mode === 'missing';
+            if (!sidebarMissing) {
+              clearMissingTimer();
+              if (entryWhy === 'missing' && mode !== 'idle' && diagnostics.mode !== 'standalone') removeSidebarEntry();
+              return;
+            }
+            if (!missingTimer) {
+              missingTimer = setTimeout(() => {
+                missingTimer = null;
+                addSidebarEntry('missing');
+              }, SIDEBAR_GRACE_MS);
             }
           };
           if (typeof window !== 'undefined') {
-            Object.defineProperty(window, '__dshWorkflows', { configurable: true, enumerable: false, get: () => ({ ...diagnostics }) });
-            ctx.effect(() => () => { delete window.__dshWorkflows; }, PLUGIN_ID + ': diagnostics');
+            const ownGetter = () => ({ ...diagnostics });
+            Object.defineProperty(window, '__dshWorkflows', { configurable: true, enumerable: false, get: ownGetter });
+            ctx.effect(() => () => {
+              // After a hot reload a newer instance owns the field: only our own getter is removed.
+              const current = Object.getOwnPropertyDescriptor(window, '__dshWorkflows');
+              if (current && current.get === ownGetter) delete window.__dshWorkflows;
+            }, PLUGIN_ID + ': diagnostics');
           }
 
-          // The sidebar label reads the Tasks page's own title through the Host's dictionary, so it
-          // finds the row whatever the UI language; null when that dictionary is not reachable.
+          // The sidebar label reads the Tasks page's own row name (the key its sidebar entry is
+          // registered with) through the Host's dictionary, so it finds the row whatever the UI
+          // language; null when that dictionary is not reachable.
           const officialTitle = () => {
             try {
-              const resolved = ctx.locale.bind('schedule.manager')('title');
-              return typeof resolved === 'string' && resolved && resolved !== 'title' ? resolved : null;
+              const resolved = ctx.locale.bind('schedule.manager')('panel');
+              return typeof resolved === 'string' && resolved && resolved !== 'panel' ? resolved : null;
             } catch (error) {
               return null;
             }
           };
-          const inject = () => ({ api, openSession, canOpenSession, onModeChange, reportSidebar, officialTitle });
+          const inject = () => ({ api, openSession, canOpenSession, onModeChange, reportSidebar, officialTitle, integratorMode });
           // The standalone page stays registered as the fallback and for direct selection.
           ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: NS, inject }, WorkflowsPage));
           // The resident integrator; the overlay layer is always mounted and click-through.

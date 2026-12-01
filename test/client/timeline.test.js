@@ -77,7 +77,7 @@ it("clicking a run-history row replaces the workflow detail with that run's time
 
   // The facts, as the run history knows them.
   const facts = pane.querySelector('dl.dwf-meta');
-  assert.deepEqual(env.qa('dt', facts).map((dt) => dt.textContent), ['参数', '开始时间', '时长', '会话']);
+  assert.deepEqual(env.qa('dt', facts).map((dt) => dt.textContent), ['参数', '开始时间', '耗时', '会话']);
   const cells = env.qa('dd', facts);
   assert.equal(cells[0].querySelector('code').textContent, '{"focus":"auth","maxRounds":3,"strict":true}');
   assert.equal(cells[1].querySelector('time').dateTime, data.startedAt);
@@ -386,11 +386,11 @@ it('a run that has not reached its first phase yet says so', async () => {
   assert.equal(env.qa('.dwf-timelineNode', view()).length, 0);
   assert.deepEqual(muted(), ['等待第一个阶段…', '暂无日志输出']);
   assert.equal(env.qa('dd', view())[2].textContent, '已运行 5 秒');
-  // A run that is over shows no such line, and a phase it cancelled is marked that way.
+  // A run that is over shows no such line, and a phase it cancelled is marked that way (read 已停止, as everywhere else).
   await env.click(env.button('返回工作流详情', view()));
   await env.click(runLinks()[1]);
   assert.equal(callsTo('timeline').pop().query.get('runId'), 'run-0');
-  assert.deepEqual(sections(), [['审查', '已取消', '']]);
+  assert.deepEqual(sections(), [['审查', '已停止', '']]);
   assert.deepEqual(muted(), ['暂无日志输出']);
   assert.equal(env.qa('dd', view())[2].textContent, '30 秒');
 });

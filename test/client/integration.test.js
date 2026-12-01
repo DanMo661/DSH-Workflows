@@ -281,3 +281,79 @@ it('switching the UI language relabels the tab', async () => {
   assert.deepEqual(env.qa('.dwf-chip', slot('body')).map((chip) => chip.textContent), ['All', 'Project', 'Global']);
   assert.deepEqual(env.qa('button', env.q('.dwf-headingActions', slot('heading'))).map((button) => button.textContent), ['New workflow']);
 });
+
+it('standalone: opening our page through the sidebar entry keeps the entry; only an integrated Tasks page withdraws it', async (t) => {
+  env.q('h1', page()).remove();
+  await env.mount(INTEGRATOR);
+  const realSetTimeout = globalThis.setTimeout;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await new Promise((resolve) => realSetTimeout(resolve, 150)); // the first poll runs on a real timer
+  const tick = async (ms, rounds) => { for (let round = 0; round < rounds; round += 1) await env.act(async () => { t.mock.timers.tick(ms); }); };
+  await tick(100, 30);
+  assert.equal(diagnostics().mode, 'standalone');
+  assert.ok(env.entry('sidebar.panellist'), 'the fallback entry');
+
+  // The user clicks it: our page is the active panel now, the integrator idles, and the row stays.
+  env.setPanel('workflows');
+  await tick(100, 3);
+  assert.equal(diagnostics().mode, 'idle');
+  assert.ok(env.entry('sidebar.panellist'), 'the entry does not vanish with the integrator');
+  // Back on the Tasks page the search starts again; the entry is still there, up to the verdict and past it.
+  env.setPanel('schedules');
+  assert.equal(diagnostics().mode, 'searching');
+  assert.ok(env.entry('sidebar.panellist'));
+  await tick(100, 30);
+  assert.equal(diagnostics().mode, 'standalone');
+  assert.ok(env.entry('sidebar.panellist'));
+
+  // A Tasks page that can host the tab is the one thing that makes the entry redundant.
+  const heading = env.q('.olCj9W_pageHeading', page());
+  const h1 = env.document.createElement('h1');
+  h1.textContent = '自动化任务';
+  heading.insertBefore(h1, heading.firstElementChild);
+  await tick(250, 15);
+  assert.equal(diagnostics().mode, 'integrated');
+  assert.equal(env.entry('sidebar.panellist'), undefined, 'the sidebar entry is gone again');
+  t.mock.timers.reset();
+});
+
+it('a dialog left open on the workflows tab does not come back after the panel is left and reopened', async () => {
+  await env.mount(INTEGRATOR);
+  await clickTab();
+  await env.click(env.button('新建工作流', slot('heading')));
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '新建工作流');
+  env.setPanel('conversation');
+  await env.flush();
+  assert.equal(env.q('.dwf-dialog') === null, true, 'the dialog goes with the panel');
+  env.setPanel('schedules');
+  await env.flush();
+  await clickTab();
+  assert.equal(page().getAttribute('data-dwf-tab'), 'workflows');
+  // Boolean on purpose: a stale dialog in the message would be printed as a whole DOM.
+  assert.equal(env.q('.dwf-dialog') === null, true, 'and is not restored with it');
+  // The page is as it was before the dialog: the list is there and the dialog can be opened afresh.
+  assert.equal(env.qa('.dwf-row', slot('body')).length, 5);
+  await env.click(env.button('新建工作流', slot('heading')));
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '新建工作流');
+});
+
+it('a Tasks page rebuilt from its root is integrated again at once', async () => {
+  await env.mount(INTEGRATOR);
+  assert.equal(tab().textContent, '工作流');
+  // A Host re-render that replaces the page element itself: the old root is gone with its observer.
+  const rebuilt = fixtures.buildTasksPage(env.document);
+  host.replaceWith(rebuilt);
+  host = rebuilt;
+  assert.equal(env.q('[role="tab"]', page()), null, 'nothing of ours is in the new page yet');
+  await env.flush();
+  assert.equal(env.text(title()), '自动化任务', 'the title is the Host\'s');
+  assert.equal(tab().textContent, '工作流', 'the tab is rendered into the new page');
+  assert.equal(page().getAttribute('data-dwf-integrated'), '');
+  assert.equal(page().getAttribute('data-dwf-tab'), 'automations');
+  assert.equal(env.entry('sidebar.panellist'), undefined, 'and no fallback entry was needed');
+  // It is the same integration as before: leaving restores the new page byte for byte.
+  const before = fixtures.buildTasksPage(env.document).outerHTML;
+  env.setPanel('conversation');
+  await env.flush();
+  assert.equal(host.outerHTML, before);
+});

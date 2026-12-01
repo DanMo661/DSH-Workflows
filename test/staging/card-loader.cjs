@@ -178,11 +178,14 @@ function createCardEnv(options = {}) {
       record.dispose = typeof dispose === 'function' ? dispose : null;
     };
     run();
-    return () => {
+    const disposeFiber = () => {
       if (record.dispose) record.dispose();
       const index = injections.indexOf(record);
       if (index >= 0) injections.splice(index, 1);
     };
+    // cordis 4 returns a Fiber, not a disposer function: mirror that, so the cleanup
+    // path exercised here is the one the real runtime takes.
+    return { dispose: disposeFiber };
   };
 
   // The same helpers apply() of client.js gives the page (the splice hands them to installRunCard).

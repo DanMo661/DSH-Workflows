@@ -93,6 +93,85 @@ async function withNow(ms, fn) {
   try { return await fn(); } finally { Date.now = real; }
 }
 
+/**
+ * Applies a plugin definition to a mock cordis ctx, then unloads it. cordis 4: ctx.inject answers a
+ * Fiber, released through dispose(), never a disposer function. `fibers` says what was asked for
+ * and whether it was released.
+ */
+function applyWithMock(definition) {
+  const registered = [];
+  const dictionaries = [];
+  const disposers = [];
+  const fibers = [];
+  const ctx = {
+    effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); },
+    inject(deps, callback) {
+      const dispose = callback({});
+      if (typeof dispose === 'function') disposers.push(dispose);
+      const fiber = { deps, disposed: false, dispose() { fiber.disposed = true; } };
+      fibers.push(fiber);
+      return fiber;
+    },
+    get() { return undefined; },
+    locale: { register(ns, dicts) { dictionaries.push(dicts); return () => {}; }, bind() { return () => ''; }, getLocale() { return { active: 'zh' }; }, getSnapshot() { return {}; }, subscribe() { return () => {}; } },
+    slots: { inject(name, callback) { const dispose = callback(); if (typeof dispose === 'function') disposers.push(dispose); }, register(options) { registered.push(options); return () => {}; } },
+  };
+  definition.apply(ctx);
+  const css = (globalThis.document.head.querySelector('style[data-plugin="dsh-workflows"]') || {}).textContent || '';
+  for (const dispose of disposers.splice(0).reverse()) dispose();
+  return { registered, dictionaries, css, fibers };
+}
+
+// A cordis-like ctx for the section itself: the inject callback runs only once every name it asks
+// for is provided, and a Remote namespace read off `remote` is checked against the names the
+// callback injected (the check that made the first cards throw at render time). `strict.refresh()`
+// replays the services after env.setService(); `strict.errors` collects what was refused.
+function strictRemote(mod, strict) {
+  const records = [];
+  strict.records = records;
+  strict.errors = [];
+  strict.fibers = [];
+  strict.refresh = () => {
+    for (const record of records) {
+      const ready = record.deps.every((name) => record.ctx.get(name) !== undefined);
+      if (ready && !record.done) {
+        const scope = {};
+        for (const name of record.deps) scope[name] = name === 'remote' ? remoteProxy(record) : record.ctx.get(name);
+        record.done = record.callback(scope) || null;
+      } else if (!ready && record.done) {
+        record.done();
+        record.done = null;
+      }
+    }
+  };
+  const remoteProxy = (record) => new Proxy({}, {
+    get(target, prop) {
+      if (typeof prop === 'symbol') return undefined;
+      if (!record.deps.includes('remote.' + String(prop))) {
+        const error = new Error('cannot get property "' + String(prop) + '" without inject');
+        strict.errors.push(error.message);
+        throw error;
+      }
+      return record.ctx.get('remote.' + String(prop));
+    },
+  });
+  return {
+    ...mod,
+    installRunCard(ctx, deps) {
+      return mod.installRunCard(Object.assign(Object.create(ctx), {
+        inject(deps, callback) {
+          const record = { deps, callback, ctx, done: null };
+          records.push(record);
+          strict.refresh();
+          const fiber = { deps, disposed: false, dispose() { fiber.disposed = true; if (record.done) record.done(); } };
+          strict.fibers.push(fiber);
+          return fiber;
+        },
+      }), deps);
+    },
+  };
+}
+
 // ---- guards: the section will be held to the same rules as client.js once it is spliced ----
 
 it('zh and en carry exactly the same card keys, all non-empty, with matching placeholders', () => {
@@ -163,24 +242,13 @@ it('spliced into the current client.js, the section leaves the page whole and pa
     throw new Error('no module ' + name + ' in the platform module table');
   });
   // The same mock ctx for the spliced plugin and for the repository's own one.
-  const applyWith = (definition) => {
-    const registered = [];
-    const dictionaries = [];
-    const disposers = [];
-    const ctx = {
-      effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); },
-      inject(deps, callback) { const dispose = callback({}); if (typeof dispose === 'function') disposers.push(dispose); },
-      get() { return undefined; },
-      locale: { register(ns, dicts) { dictionaries.push(dicts); return () => {}; }, bind() { return () => ''; }, getLocale() { return { active: 'zh' }; }, getSnapshot() { return {}; }, subscribe() { return () => {}; } },
-      slots: { inject(name, callback) { const dispose = callback(); if (typeof dispose === 'function') disposers.push(dispose); }, register(options) { registered.push(options); return () => {}; } },
-    };
-    definition.apply(ctx);
-    const css = (globalThis.document.head.querySelector('style[data-plugin="dsh-workflows"]') || {}).textContent || '';
-    for (const dispose of disposers.splice(0).reverse()) dispose();
-    return { registered, dictionaries, css };
-  };
+  const applyWith = applyWithMock;
   const spliced = applyWith(plugin);
   const plain = applyWith(harness.plugin);
+  // What each instance asked for, and that unloading it released the card's Fiber (never called it);
+  // the page's own Fiber goes with the plugin's fiber tree, which this mock has no part of.
+  assert.deepEqual(spliced.fibers.map((fiber) => [fiber.deps, fiber.disposed]), [[['uiWorkspace'], false], [['remote', 'remote.subagents'], true]], 'the card subscribes to the subagents namespace by its service name');
+  assert.deepEqual(plain.fibers.map((fiber) => [fiber.deps, fiber.disposed]), [[['uiWorkspace'], false]]);
   // Registration facts without function identities (each apply builds its own inject face).
   const face = (list) => list.map(({ inject, component, ...facts }) => facts);
   const names = spliced.registered.map((options) => options.name);
@@ -201,8 +269,8 @@ it('every key the section asks for exists, every dictionary key is asked for, an
   const { js } = splitSection(sectionSource());
   const keys = new Set(Object.keys(mod().CARD_DICTS.zh));
   const used = new Set();
-  // Dotted literals that are not copy: the slot name.
-  const NOT_KEYS = new Set(['conversation.chat.node']);
+  // Dotted literals that are not copy: the slot name, and the Remote namespace service.
+  const NOT_KEYS = new Set(['conversation.chat.node', 'remote.subagents']);
   for (const match of js.matchAll(/'([a-z]+(?:\.[A-Za-z-]+)+)'/g)) {
     const literal = match[1];
     if (NOT_KEYS.has(literal)) continue;
@@ -391,6 +459,116 @@ it('a slot that cannot be taken registers nothing and says so; a failing render 
   assert.ok(env.consoleMessages.some((line) => /the official node takes over/.test(line)), env.consoleMessages.join('\n'));
 });
 
+it('the real client.js names remote.subagents in its inject and releases the Fiber of that subscription when it unloads', () => {
+  const applied = applyWithMock(harness.plugin);
+  assert.equal(applied.registered[0].name, 'conversation.chat.node', 'the card is registered first');
+  // The workspace service of the page, then the card's Remote namespace: each asked for by name.
+  assert.deepEqual(applied.fibers.map((fiber) => fiber.deps), [['uiWorkspace'], ['remote', 'remote.subagents']]);
+  // The card releases its own Fiber when it unloads (the page's is released with the plugin's fiber tree).
+  assert.deepEqual(applied.fibers.map((fiber) => fiber.disposed), [false, true]);
+});
+
+it('remote.subagents is read only through an inject that names it: without the service the card renders, offers no Stop and keeps its seat', async () => {
+  const strict = {};
+  // A Host that has the Remote service but not its subagents namespace.
+  env = createCardEnv({ module: strictRemote(mod(), strict), pollMs: POLL_MS, remote: {} });
+  assert.equal(env.entry() !== null, true, 'registered');
+  assert.deepEqual(strict.fibers.map((fiber) => fiber.deps), [['remote', 'remote.subagents']], 'the namespace is asked for as a service of its own');
+  await env.mount({ node: NODE });
+  assert.equal(env.text(env.q('.dwf-rc-status')), '运行中', 'the card renders on the node facts alone');
+  assert.equal(env.qa('.dwf-rc-stop').length, 0, 'no Stop without the namespace');
+  await env.click(env.qa('.dwf-rc-chip')[3]);
+  absent(env.button('停止', env.q('.dwf-rc-panel')), 'nor in the detail');
+  assert.deepEqual(strict.errors, [], 'nothing was read without inject');
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+  assert.ok(env.entry(), 'and the registration is not withdrawn');
+
+  // The namespace arrives (a Host update): the subscription starts and Stop is offered.
+  const interrupts = [];
+  env.setService('remote.subagents', { interruptByUser: async (childId) => { interrupts.push(childId); return { accepted: true }; } });
+  strict.refresh();
+  await env.flush();
+  assert.equal(env.qa('.dwf-rc-stop').length, 1, 'Stop with the service');
+  await env.click(env.q('.dwf-rc-stop'));
+  assert.deepEqual(interrupts, ['child-3']);
+  assert.deepEqual(strict.errors, []);
+  // And goes again: the button leaves, the card stays.
+  env.setService('remote.subagents', undefined);
+  strict.refresh();
+  await env.flush();
+  assert.equal(env.qa('.dwf-rc-stop').length, 0);
+  assert.ok(env.entry());
+  await env.dispose();
+  env = undefined;
+  assert.deepEqual(strict.fibers.map((fiber) => fiber.disposed), [true], 'unloading the card releases the Fiber of its subscription');
+});
+
+it('a Remote namespace the Host refuses to hand out costs the Stop button, never the card', async () => {
+  // The read is refused even though it was injected (a Host of another make): that is said once, and that is all.
+  const refused = {
+    ...mod(),
+    installRunCard(ctx, deps) {
+      const scope = { remote: new Proxy({}, { get(target, prop) { throw new Error('cannot get property "' + String(prop) + '" without inject'); } }) };
+      return mod().installRunCard(Object.assign(Object.create(ctx), {
+        inject(deps, callback) {
+          const done = callback(scope);
+          return { disposed: false, dispose() { if (typeof done === 'function') done(); } };
+        },
+      }), deps);
+    },
+  };
+  env = createCardEnv({ module: refused, pollMs: POLL_MS });
+  await env.mount({ node: NODE });
+  assert.equal(env.text(env.q('.dwf-rc-status')), '运行中');
+  assert.equal(env.qa('.dwf-rc-stop').length, 0);
+  assert.ok(env.entry(), 'the registration stands');
+  assert.deepEqual(env.consoleMessages, ['warn: [dsh-workflows] remote.subagents cannot be read; the run card offers no Stop button Error: cannot get property "subagents" without inject']);
+});
+
+it('an earlier entry that keeps the workflow-run seat makes the card stand back; a registry that cannot say changes nothing', async () => {
+  const withRegistry = (mod, entriesOfSlot) => ({
+    ...mod,
+    installRunCard(ctx, deps) {
+      return mod.installRunCard(Object.assign(Object.create(ctx), { slots: { ...ctx.slots, entriesOfSlot } }), deps);
+    },
+  });
+  const holder = { options: { key: 'workflow-run', priority: -2 }, component: () => null, inject: () => ({}) };
+  // A smaller priority keeps the seat: ours would be registered but never drawn.
+  env = createCardEnv({ module: withRegistry(mod(), () => [holder]), pollMs: POLL_MS });
+  assert.equal(env.entry(), null, 'ours is withdrawn');
+  assert.deepEqual(env.consoleMessages, ['warn: [dsh-workflows] conversation.chat.node/workflow-run is held by another entry; the workflow run card stands back']);
+  await env.dispose();
+  env = undefined;
+
+  // We take the seat (the previous holder is replaced by our registration): it stays ours.
+  let mine = null;
+  const taking = {
+    ...mod(),
+    installRunCard(ctx, deps) {
+      const slots = {
+        ...ctx.slots,
+        register(options, component) { mine = { options, component }; return ctx.slots.register(options, component); },
+        entriesOfSlot: () => (mine ? [mine] : [{ options: { key: 'workflow-run' }, component: () => null, inject: () => ({}) }]),
+      };
+      return mod().installRunCard(Object.assign(Object.create(ctx), { slots }), deps);
+    },
+  };
+  env = createCardEnv({ module: taking, pollMs: POLL_MS });
+  assert.ok(env.entry(), 'ours holds the seat');
+  assert.equal(env.consoleMessages.length, 0);
+  await env.dispose();
+  env = undefined;
+
+  // A registry without the answer (or one that throws) is no reason to go.
+  for (const entriesOfSlot of [() => { throw new Error('no such query'); }, undefined]) {
+    env = createCardEnv({ module: withRegistry(mod(), entriesOfSlot), pollMs: POLL_MS });
+    assert.ok(env.entry(), 'kept when the registry cannot say');
+    assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+    await env.dispose();
+    env = undefined;
+  }
+});
+
 // ---- the card ---------------------------------------------------------------------------------
 
 it('a running run is expanded by default: status, name, counts, the phase track and one chip per subagent', async () => withNow(T0 + 130000, async () => {
@@ -472,6 +650,29 @@ it('the timeline ending first updates the header while the node still says runni
   await env.waitFor(() => env.text(env.q('.dwf-rc-status')) === '已完成');
   assert.equal(env.text(env.q('.dwf-rc-counts')), '5 个阶段 · 4 个子代理', 'declared phases count once the timeline has them');
   assert.deepEqual(phaseRows().map((row) => row.count), ['1/1', '1/1', '1/1', '1/1', '0/0']);
+});
+
+it('a timeline the Host does not have is not polled; a change of the node status reads it once more, and then no more', async () => {
+  // Runs the model started itself are unknown to the Host's timeline: every read answers not_found.
+  await open({ routes: { timeline: () => NOT_FOUND } });
+  assert.equal(env.calls.length, 1);
+  await new Promise((resolve) => { setTimeout(resolve, 150); }); // five poll intervals
+  await env.flush();
+  assert.equal(env.calls.length, 1, 'no polling while the run is running and the Host has nothing');
+  // The node changes without its status changing: still nothing.
+  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [...NODE.data.phases.slice(0, 2)] } } });
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  await env.flush();
+  assert.equal(env.calls.length, 1, 'a phase list change is not a reason to look');
+  // The run ends on the node: one read, and that is all.
+  await env.setProps({ node: DONE });
+  await env.flush();
+  assert.equal(env.calls.length, 2, 'one read when the status changes');
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  await env.flush();
+  assert.equal(env.calls.length, 2, 'nothing after it');
+  assert.equal(env.q('.dwf-rc').getAttribute('data-run-status'), 'completed');
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 });
 
 it('polling pauses while the document is hidden', async () => {

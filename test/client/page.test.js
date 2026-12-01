@@ -33,7 +33,7 @@ it('apply registers the standalone page, the resident integrator, the dictionari
   assert.equal(integrator.options.locale, NS);
   assert.equal(typeof main.options.inject, 'function');
   const injected = main.options.inject();
-  assert.deepEqual(Object.keys(injected).sort(), ['api', 'canOpenSession', 'officialTitle', 'onModeChange', 'openSession', 'reportSidebar']);
+  assert.deepEqual(Object.keys(injected).sort(), ['api', 'canOpenSession', 'integratorMode', 'officialTitle', 'onModeChange', 'openSession', 'reportSidebar']);
   assert.equal(injected.officialTitle(), null, 'the Tasks page dictionary is not registered in this harness; the sidebar label falls back to the shipped spellings');
   assert.deepEqual(integrator.options.inject(), injected);
 
@@ -62,6 +62,19 @@ it('apply registers the standalone page, the resident integrator, the dictionari
   env = createEnv(); // the disposed env must not leak its style or dictionary
   assert.equal(env.qa('style[data-plugin="dsh-workflows"]').length, 1, 'second apply re-creates exactly one tag');
   await env.unmount();
+});
+
+it('a hot reload keeps the diagnostics of the newer instance: the old one removes only its own getter', async () => {
+  const old = env;
+  env = createEnv(); // the new instance applies first …
+  env.entry('main').options.inject().onModeChange('standalone', 'tasks page header not found');
+  assert.equal(env.win.__dshWorkflows.mode, 'standalone', 'and it is the new instance that answers');
+  await old.dispose(); // … and the old one cleans up afterwards
+  assert.deepEqual(env.win.__dshWorkflows, { mode: 'standalone', reason: 'tasks page header not found', sidebar: { mode: 'idle', reason: '' } }, 'still there, still the new instance\'s');
+  env.entry('main').options.inject().onModeChange('integrated');
+  assert.equal(env.win.__dshWorkflows.mode, 'integrated', 'and it keeps answering');
+  await env.dispose(); // the last instance out takes the field with it
+  assert.equal(env.win.__dshWorkflows, undefined);
 });
 
 it('the fallback sidebar entry renders a currentColor glyph at the requested size and follows the locale', async () => {

@@ -272,7 +272,7 @@ type Timeline = {
 用户最在意的就是这个。现在会话里是 DSH 官方那个紧凑的「运行工作流」节点，要换成 ZCode 那种：
 
 - **位置**：替换会话时间线里官方的节点（`conversation.chat.node`，key `workflow-run`）。DSH 的 keyed 槽是 **priority 数字小的赢**，官方这个节点没写 priority（等于 0），我们注册时用 `-1` 顶替。做法参考 dsh-zui 接替 `subagent` / `subagent_fork` 工具卡片的方式。拿不到这个格子（被别人占了，或 DSH 改了结构）就不注册，官方节点照常显示。
-- **数据**：节点自带 `{ name, status, phases: [{ key, phase, members: [{ seq, label, childId, status }] }] }`。节点 key 如果就是引擎的 `runId`，再拉 `GET /api/dsh-workflows/timeline?runId=<key>` 补阶段标题、起止时间和日志：返回 200 才用，运行中每 2 秒刷新，404 就只用节点自带的数据。
+- **数据**：节点自带 `{ name, status, phases: [{ key, phase, members: [{ seq, label, childId, status }] }] }。节点的 `node.id` 就是引擎的 `runId`，再拉 `GET /api/dsh-workflows/timeline?runId=<node.id>` 补阶段标题、起止时间和日志：返回 200 才用，运行中每 2 秒刷新；返回 `not_found` 就只用节点自带的数据，不再轮询，只在节点状态变化时再读一次。
 - **头部**：图标、状态文字（运行中 / 已完成 / 已停止 / 失败）、名字；右边是「N 个阶段 · M 个子代理」和展开收起。**不做「恢复运行」**，DSH 的引擎不支持。
 - **阶段轨道**：横向一排阶段节点，每个是状态图标、阶段名（超长截断）、已结算数 / 总数，节点之间用轨道线连着；阶段多了横向滚动。点一个阶段，下面的子智能体只显示这个阶段的，再点一次取消筛选。
 - **子智能体一行**：第一个是「脚本」，点开看这次运行的日志（名字能对上一个已保存的工作流时，也可以看脚本原文）。后面每个子智能体一个芯片：头像色点、名字、状态。运行中的芯片带「停止」，停止失败要显示原因并自动重试一次。点芯片弹出小面板：所属阶段、状态、开始时间和耗时（有时间线数据时才有）、「打开会话」（有 `childId` 时）。

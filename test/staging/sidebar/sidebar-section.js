@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------
+      // ------------------------------------------------------------------
       // The sidebar row of the Tasks page reads 自动化与工作流 / "Automations & Workflows": the
       // Workflows tab lives on that page, and the name should say so. The label is the Host's,
       // with no hook to change it, so this is a DOM integration with the discipline of the
@@ -155,23 +155,43 @@
           found = null;
         }
 
-        return { apply, tick, dispose };
+        return { apply, tick, release, dispose };
       }
 
       // Resident in `shell.overlay` and at work on every panel (the sidebar is visible
       // everywhere). It holds the slot node our title renders into and reports what it sees
-      // through reportSidebar: integrated, narrow, missing, and idle once it unmounts.
+      // through reportSidebar: integrated, narrow, missing, released (the Tasks page is in the
+      // fallback mode, which shows no tab, so the row keeps the Host's name), and idle once it
+      // unmounts.
+      const NO_MODE = { getSnapshot: () => 'idle', subscribe: () => () => {} };
       function SidebarLabel(props) {
         const t = props.t || identity;
         const label = t('sidebar.title');
         const [slot, setSlot] = useState(null); // the node our title renders into; null in the rail form
         const integration = useRef(null);
         const reported = useRef(''); // the last state sent to the diagnostics
+        // The integrator's mode, live: 自动化与工作流 promises a tab, so in the fallback (standalone)
+        // the row is the Host's again.
+        const modeSource = props.integratorMode || NO_MODE;
+        const standalone = React.useSyncExternalStore(modeSource.subscribe, modeSource.getSnapshot) === 'standalone';
         // What the DOM work reads, always from the render on screen (a language switch re-renders us).
         const latest = useRef({});
-        latest.current = { label, titles: scheduleTitles(props.officialTitle), report: typeof props.reportSidebar === 'function' ? props.reportSidebar : null };
+        latest.current = {
+          label, standalone,
+          titles: scheduleTitles(props.officialTitle),
+          report: typeof props.reportSidebar === 'function' ? props.reportSidebar : null,
+        };
         const sync = useCallback(() => {
           const current = latest.current;
+          if (current.standalone) {
+            integration.current.release();
+            setSlot(null);
+            const state = 'released';
+            if (!current.report || reported.current === state) return;
+            reported.current = state;
+            current.report('released', 'the Tasks page is in the fallback mode');
+            return;
+          }
           const outcome = integration.current.apply(current);
           const node = outcome.slot || null;
           setSlot((prev) => (prev === node ? prev : node));
@@ -193,8 +213,9 @@
             if (latest.current.report) latest.current.report('idle', '');
           };
         }, [sync]);
-        // Our own copy may change without the Host touching the row (a dictionary reload).
-        useEffect(() => { if (integration.current) sync(); }, [label, sync]);
+        // Our own copy may change without the Host touching the row (a dictionary reload), and so
+        // may the integrator's mode.
+        useEffect(() => { if (integration.current) sync(); }, [label, standalone, sync]);
 
         if (!slot) return null;
         return ReactDOM.createPortal(h('span', { className: 'dwf-sidebar-title' }, label), slot);

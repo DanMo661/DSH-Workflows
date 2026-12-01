@@ -594,7 +594,7 @@
         // The saved workflow is read for the Session's folder: the owner prop `cwd` when the Chat
         // flow passes it, else what the Session list knows about this Session.
         const sessionCwd = useSessions ? useSessions((sessions) => cardSessionCwd(sessions, sessionId)) : '';
-        const canStop = stopState ? React.useSyncExternalStore(stopState.subscribe, stopState.getSnapshot) : false;
+        const canStop = stopState ? Boolean(React.useSyncExternalStore(stopState.subscribe, stopState.getSnapshot)) : false;
         // The Host's timeline for this run: node facts alone while it loads, or for good after a 404.
         const timeline = useResource((signal) => api.timeline(runId, signal), { enabled: Boolean(runId), key: runId });
         const live = timeline.data && typeof timeline.data === 'object' ? timeline.data : null;
@@ -604,14 +604,21 @@
         const now = useTick(running ? CARD_TICK_MS : null);
         const lang = typeof getLang === 'function' ? getLang() : 'en';
         const bodyId = React.useId();
-        // Every two seconds while the run is live, and once more when it ends.
-        const wasRunning = useRef(running);
+        // Every two seconds while the run is live, and once more whenever its status changes. A run
+        // the Host keeps no timeline for answers not_found (the model started it itself): it is not
+        // polled; only a change of the node's own status makes the card look again.
+        const notFound = timeline.status === 'error' && Boolean(timeline.error) && timeline.error.code === 'not_found';
+        const missing = useRef(false); // stays on across the reload a status change asks for, until a timeline arrives
+        if (notFound) missing.current = true;
+        else if (timeline.status === 'ready') missing.current = false;
         const retry = timeline.retry;
+        const statusSeen = useRef(run.status);
         useEffect(() => {
-          if (wasRunning.current && !running) retry();
-          wasRunning.current = running;
-        }, [running, retry]);
-        useInterval(running && visible ? CARD_POLL_MS : null, retry);
+          if (statusSeen.current === run.status) return;
+          statusSeen.current = run.status;
+          retry();
+        }, [run.status, retry]);
+        useInterval(running && visible && !missing.current ? CARD_POLL_MS : null, retry);
 
         // Expanded while running by default; afterwards the user's choice stands, and the choice
         // is remembered for this node in this Session across remounts (CONTRACT §6.1).
@@ -766,30 +773,69 @@
       // Registers the card. Nothing is registered (and the official node stays) when the slot
       // cannot be taken; a card that fails to render withdraws the same way.
       function installRunCard(ctx, deps) {
-        const services = { remote: undefined };
+        const services = { subagents: undefined };
         const listeners = new Set();
+        // Whether Stop can be offered. `remote.subagents` is a cordis service: a read on it is checked
+        // against the inject of whoever reads, so the snapshot taken at render time is guarded too.
+        const canInterrupt = () => {
+          const subagents = services.subagents;
+          return Boolean(subagents && (typeof subagents.interruptByUser === 'function' || typeof subagents.interruptByParent === 'function'));
+        };
         const stopState = {
-          getSnapshot: () => Boolean(services.remote && services.remote.subagents
-            && (typeof services.remote.subagents.interruptByUser === 'function' || typeof services.remote.subagents.interruptByParent === 'function')),
+          // Never throws at render time: a service that cannot be read answers null, which is no Stop.
+          getSnapshot: () => {
+            try {
+              return canInterrupt();
+            } catch (error) {
+              return null;
+            }
+          },
           subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
         };
-        let releaseRemote = () => {};
+        // The subagents namespace of an injected scope, or undefined when there is none. Never throws.
+        const subagentsOf = (scope) => {
+          try {
+            const remote = scope.remote;
+            return remote ? remote.subagents : undefined;
+          } catch (error) {
+            console.warn('[' + PLUGIN_ID + '] remote.subagents cannot be read; the run card offers no Stop button', error);
+            return undefined;
+          }
+        };
+        let remoteFiber = null;
         if (typeof ctx.inject === 'function') {
-          // `remote` is optional: without it the cards simply offer no Stop button.
-          releaseRemote = ctx.inject(['remote'], (scope) => {
-            services.remote = scope.remote;
+          // `remote.subagents` is a service of its own (one per Remote namespace) and optional: while
+          // it is not there, or once it goes, the cards simply offer no Stop button.
+          remoteFiber = ctx.inject(['remote', 'remote.subagents'], (scope) => {
+            services.subagents = subagentsOf(scope);
             for (const listener of [...listeners]) listener();
             return () => {
-              services.remote = undefined;
+              services.subagents = undefined;
               for (const listener of [...listeners]) listener();
             };
-          }) || releaseRemote;
+          });
         }
+        // Lets the Remote subscription go. ctx.inject answers a Fiber (cordis 4), which is released
+        // through dispose() and settles on its own; a plain disposer is simply called.
+        const releaseRemote = () => {
+          const handle = remoteFiber;
+          remoteFiber = null;
+          if (!handle) return;
+          try {
+            const settled = typeof handle.dispose === 'function' ? handle.dispose() : (typeof handle === 'function' ? handle() : undefined);
+            if (settled && typeof settled.catch === 'function') {
+              settled.catch((error) => { console.warn('[' + PLUGIN_ID + '] the remote subscription did not release', error); });
+            }
+          } catch (error) {
+            console.warn('[' + PLUGIN_ID + '] the remote subscription did not release', error);
+          }
+        };
         // Stop one running subagent of this run. Never throws; answers `{ ok: true }` or `{ ok: false, message }`.
         const stopSubagent = async (sessionId, childId) => {
-          const subagents = services.remote && services.remote.subagents;
+          let subagents = null;
           let result = null;
           try {
+            subagents = services.subagents || null;
             // DSH 0.2.2-rc.5 answers `{ accepted: true }`; earlier Hosts only know interruptByParent.
             if (subagents && typeof subagents.interruptByUser === 'function') result = await subagents.interruptByUser(childId);
             else if (subagents && typeof subagents.interruptByParent === 'function') result = await subagents.interruptByParent(childId, sessionId, 'continuable');
@@ -818,11 +864,35 @@
           if (dispose) dispose();
           dispose = null;
         };
+        const component = (props) => h(RunCardBoundary, { abdicate }, h(WorkflowRunCard, props));
+        // Who holds our seat: the entry an outlet renders for our key (null when nobody does), or
+        // undefined when the registry cannot say (no such query, or it throws).
+        const seatHolder = () => {
+          try {
+            if (!ctx.slots || typeof ctx.slots.entriesOfSlot !== 'function') return undefined;
+            const winners = ctx.slots.entriesOfSlot(CARD_SLOT) || [];
+            return winners.find((entry) => entry && entry.options && entry.options.key === CARD_KEY) || null;
+          } catch (error) {
+            return undefined;
+          }
+        };
         try {
-          dispose = ctx.slots.inject(CARD_SLOT, () => ctx.slots.register(
-            { name: CARD_SLOT, key: CARD_KEY, priority: CARD_PRIORITY, locale: NS, inject },
-            (props) => h(RunCardBoundary, { abdicate }, h(WorkflowRunCard, props)),
-          ));
+          dispose = ctx.slots.inject(CARD_SLOT, () => {
+            const before = seatHolder();
+            const unregister = ctx.slots.register(
+              { name: CARD_SLOT, key: CARD_KEY, priority: CARD_PRIORITY, locale: NS, inject },
+              component,
+            );
+            // A keyed slot renders one entry per key. One that was there first and keeps the seat (a
+            // smaller priority) would leave ours registered but never drawn: stand back instead.
+            const after = seatHolder();
+            if (after && after === before && after.component !== component && after.inject !== inject) {
+              unregister();
+              console.warn('[' + PLUGIN_ID + '] ' + CARD_SLOT + '/' + CARD_KEY + ' is held by another entry; the workflow run card stands back');
+              return () => {};
+            }
+            return unregister;
+          });
         } catch (error) {
           // The slot is gone or refuses the key: nothing is registered and the official node stays.
           console.warn('[' + PLUGIN_ID + '] ' + CARD_SLOT + ' is not available for the workflow run card', error);
