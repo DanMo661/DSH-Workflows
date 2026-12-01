@@ -1,0 +1,65 @@
+{
+  "name": "dsh-workflows",
+  "version": "0.1.0",
+  "description": "DSH-Workflows · 给 DSH 加上 ZCode 那样的工作流：把编排脚本存成文件、带参数重跑、有管理页。 Saved workflows for DeepSeek Harness: store orchestration scripts as files, rerun them with arguments, manage them from one page.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "workflow",
+    "orchestration",
+    "subagent",
+    "zcode"
+  ],
+  "type": "module",
+  "main": "index.js",
+  "icon": "./icon.svg",
+  "author": "DanMo661",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DanMo661/DSH-Workflows.git"
+  },
+  "homepage": "https://github.com/DanMo661/DSH-Workflows#readme",
+  "bugs": "https://github.com/DanMo661/DSH-Workflows/issues",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "peerDependencies": {
+    "react": "*"
+  },
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/run.cjs"
+  }
+}

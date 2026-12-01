@@ -1,0 +1,12 @@
+# dependencies / build output
+node_modules/
+*.tgz
+
+# OS / editor
+Thumbs.db
+.DS_Store
+
+# test-only vendored libraries and browser profiles
+test/vendor/
+test/shots/
+test/profile-*/
