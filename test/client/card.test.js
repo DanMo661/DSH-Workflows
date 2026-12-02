@@ -743,23 +743,25 @@ it('the timeline ending first updates the header while the node still says runni
 
 it('a timeline the Host does not have is not polled; a change of the node status reads it once more, and then no more', async () => {
   // Runs the model started itself are unknown to the Host's timeline: every read answers not_found.
+  // (Only the timeline reads are counted: the ended run also reads its record and saved workflow.)
+  const reads = () => env.calls.filter((call) => call.route === '/api/dsh-workflows/timeline').length;
   await open({ routes: { timeline: () => NOT_FOUND } });
-  assert.equal(env.calls.length, 1);
+  assert.equal(reads(), 1);
   await new Promise((resolve) => { setTimeout(resolve, 150); }); // five poll intervals
   await env.flush();
-  assert.equal(env.calls.length, 1, 'no polling while the run is running and the Host has nothing');
+  assert.equal(reads(), 1, 'no polling while the run is running and the Host has nothing');
   // The node changes without its status changing: still nothing.
   await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [...NODE.data.phases.slice(0, 2)] } } });
   await new Promise((resolve) => { setTimeout(resolve, 60); });
   await env.flush();
-  assert.equal(env.calls.length, 1, 'a phase list change is not a reason to look');
+  assert.equal(reads(), 1, 'a phase list change is not a reason to look');
   // The run ends on the node: one read, and that is all.
   await env.setProps({ node: DONE });
   await env.flush();
-  assert.equal(env.calls.length, 2, 'one read when the status changes');
+  assert.equal(reads(), 2, 'one read when the status changes');
   await new Promise((resolve) => { setTimeout(resolve, 120); });
   await env.flush();
-  assert.equal(env.calls.length, 2, 'nothing after it');
+  assert.equal(reads(), 2, 'nothing after it');
   assert.equal(env.q('.dwf-rc').getAttribute('data-run-status'), 'completed');
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 });
@@ -1296,6 +1298,329 @@ it('an untitled member and an unassigned phase get plain words', async () => {
   await env.click(chipOf('未命名子智能体'));
   assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '未命名子智能体 的详情');
   assert.equal(facts(env.q('.dwf-rc-panel')).所属阶段, '未分阶段');
+});
+
+// ---- CONTRACT §9.4: the run's Stop, the figure row, and 再次运行 / 在对话里修订 ---------------------
+
+const SAVED = {
+  name: 'release-notes', scope: 'project', path: 'D:/Work_Project/demo/.dsh/workflows/release-notes.dwf.js', description: 'Draft notes',
+  whenToUse: undefined, updatedAt: at(0), valid: true, warnings: [], shadowed: false, script: "// release-notes\nlog('done');",
+  args: { version: { type: 'string', required: true, description: 'What to release' }, rounds: { type: 'number', required: false, default: 2 }, strict: { type: 'boolean', required: false } },
+};
+const RECORD = { id: 'rec-9', runId: RUN_ID, jobId: 'job-9', name: 'release-notes', scope: 'project', args: { version: '1.2.0', rounds: 3, extra: 'x' }, sessionId: 's-old', cwd: 'D:/Work_Project/demo', startedAt: at(0), endedAt: at(240), status: 'completed' };
+const OTHER = { id: 'rec-8', runId: 'run-other', name: 'release-notes', scope: 'project', args: { version: '0.9.0' }, sessionId: 's-8', cwd: 'D:/Work_Project/demo', startedAt: at(0), status: 'failed' };
+const NO_WORKFLOW = { status: 404, json: { error: { code: 'not_found', message: 'no such workflow' } } };
+const doneRoutes = (extra = {}) => ({ timeline: () => ({ json: DONE_TIMELINE }), get: () => ({ json: SAVED }), runs: () => ({ json: { items: [RECORD, OTHER] } }), ...extra });
+const openDone = async (routes, node = DONE, props, envOptions = {}) => { env = createCardEnv({ module: mod(), pollMs: POLL_MS, routes, ...envOptions }); await env.mount({ node, ...props }); return env; };
+const figures = () => env.qa('.dwf-rc-fig', env.q('.dwf-rc')).map((fig) => [env.text(fig.querySelector('.dwf-rc-fig-label')), env.text(fig.querySelector('.dwf-rc-fig-value'))]);
+const runStop = () => env.q('.dwf-rc-head .dwf-rc-runstop');
+const acts = () => env.qa('.dwf-rc-acts button', env.q('.dwf-rc')).map((button) => button.textContent);
+const post = (route) => env.calls.filter((call) => call.route === '/api/dsh-workflows/' + route && call.method === 'POST');
+// The card env has no typing helpers: change a field and submit a form the way the page's harness does.
+async function type(element, value) {
+  const win = globalThis.window;
+  const prototype = element instanceof win.HTMLTextAreaElement ? win.HTMLTextAreaElement.prototype
+    : element instanceof win.HTMLSelectElement ? win.HTMLSelectElement.prototype : win.HTMLInputElement.prototype;
+  await harness.act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, value);
+    element.dispatchEvent(new win.Event(element instanceof win.HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+  });
+  await env.flush();
+}
+async function submit(form) {
+  await harness.act(async () => { form.dispatchEvent(new globalThis.window.Event('submit', { bubbles: true, cancelable: true })); });
+  await env.flush();
+}
+const field = (name) => env.q('[data-arg="' + name + '"]');
+
+it('cardSpan reads like a figure: seconds, then minutes and seconds, then hours and minutes; junk is nothing', () => {
+  assert.equal(mod().cardSpan(12000), '12s');
+  assert.equal(mod().cardSpan(59000), '59s');
+  assert.equal(mod().cardSpan(252000), '4m 12s');
+  assert.equal(mod().cardSpan(240000), '4m 0s');
+  assert.equal(mod().cardSpan(7325000), '2h 2m', 'rounded to the second, no odd minutes lost');
+  assert.equal(mod().cardSpan(0), '0s');
+  assert.equal(mod().cardSpan(-5), '');
+  assert.equal(mod().cardSpan(NaN), '');
+  assert.equal(mod().cardSpan(Infinity), '');
+  // The record of this run: by runId, else by the record's own id; junk is no record.
+  assert.equal(mod().cardFigures(mod().cardRun(DONE.data, DONE_TIMELINE), true).duration, '4m 0s');
+  assert.deepEqual([mod().cardFigures(mod().cardRun(DONE.data, DONE_TIMELINE), true).agents, mod().cardFigures(mod().cardRun(DONE.data, DONE_TIMELINE), true).phases], ['4', '5']);
+  assert.deepEqual(Object.values(mod().cardFigures(mod().cardRun(DONE.data, null), false)), ['\u2014', '\u2014', '\u2014'], 'no timeline: all dashes, never a zero');
+  assert.equal(mod().cardRecord([OTHER, RECORD], RUN_ID), RECORD);
+  assert.equal(mod().cardRecord([OTHER], 'run-other'), OTHER);
+  assert.equal(mod().cardRecord([{ id: 'legacy' }], 'legacy').id, 'legacy');
+  assert.equal(mod().cardRecord([OTHER, RECORD], 'run-nobody'), null);
+  assert.equal(mod().cardRecord('junk', RUN_ID), null);
+  assert.equal(mod().cardRecord([RECORD], ''), null);
+});
+
+it('an ended run shows the figure row under the header: duration, distinct subagents, phases; a running one does not', async () => {
+  await open({});
+  absent(env.q('.dwf-rc-figure'), 'no figure row while the run is live');
+  // The Host settles the run first: the row appears with it, read off the timeline.
+  let timeline = DONE_TIMELINE;
+  env.setRoute('timeline', () => ({ json: timeline }));
+  await env.waitFor(() => env.text(env.q('.dwf-rc-status')) === '已完成');
+  assert.deepEqual(figures(), [['耗时', '4m 0s'], ['子智能体', '4'], ['阶段', '5']]);
+  // It sits right under the header, outside the folded body: a folded card keeps it.
+  assert.equal(env.q('.dwf-rc-figure').previousElementSibling.className, 'dwf-rc-head');
+  assert.equal(env.q('.dwf-rc-figure').parentElement.className, 'dwf-rc');
+  // A timeline that lacks an end time: the duration is the dash, the counts stand.
+  await env.dispose();
+  env = undefined;
+  await open({ routes: { timeline: () => ({ json: { ...DONE_TIMELINE, endedAt: undefined } }) } });
+  await env.setProps({ node: DONE });
+  await env.waitFor(() => env.q('.dwf-rc-figure') !== null);
+  assert.deepEqual(figures(), [['耗时', '\u2014'], ['子智能体', '4'], ['阶段', '5']]);
+  // English too.
+  env.setLang('en');
+  assert.deepEqual(figures(), [['Duration', '\u2014'], ['Subagents', '4'], ['Phases', '5']]);
+});
+
+it('without a timeline (not_found) the figure row is all dashes, for completed, failed, stopped and interrupted alike; it is read once', async () => {
+  for (const status of ['completed', 'failed', 'cancelled', 'interrupted']) {
+    const node = { ...DONE, data: { ...DONE.data, status } };
+    await openDone({ timeline: () => NOT_FOUND }, node, { sessionId: 'session-' + status });
+    assert.deepEqual(figures(), [['耗时', '\u2014'], ['子智能体', '\u2014'], ['阶段', '\u2014']], status + ': no field is invented');
+    assert.equal(env.calls.filter((call) => call.route === '/api/dsh-workflows/timeline').length, 1, status + ': not polled');
+    await env.dispose();
+    env = undefined;
+  }
+});
+
+it('Stop (the whole run) is in the header only while a running subagent has a session; it is not the chip Stop and needs no Remote service', async () => {
+  await open({ routes: { timeline: () => NOT_FOUND }, remote: 'missing' });
+  present(runStop(), 'on the node facts alone');
+  assert.equal(runStop().closest('.dwf-rc-head') !== null, true);
+  assert.equal(runStop().textContent, '停止');
+  assert.equal(env.qa('.dwf-rc-stop').length, 0, 'the header Stop is its own control, apart from the chip Stop it needs no service for');
+  // Right of the status, ahead of the Script chip.
+  const head = env.qa('.dwf-rc-head > *').map((child) => child.className.split(' ')[0]);
+  assert.ok(head.indexOf('dwf-rc-status') < head.indexOf('dwf-rc-runstop') && head.indexOf('dwf-rc-runstop') < head.indexOf('dwf-rc-script'), head.join(' '));
+  // Clicking it does not fold the card.
+  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [{ ...member(3, '撰稿', undefined, 'running') }, member(1, '改动收集', 'child-1')] }] } } });
+  absent(runStop(), 'a running subagent without a session: the Host has nothing to interrupt');
+  // Every running subagent settled, the node still says running: nothing to stop.
+  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [member(3, '撰稿', 'child-3')] }] } } });
+  absent(runStop());
+  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [member(3, '撰稿', 'child-3', 'running')] }] } } });
+  present(runStop(), 'back with a running subagent that has a session');
+  // An ended run never offers it.
+  for (const status of ['completed', 'failed', 'cancelled', 'interrupted']) {
+    await env.setProps({ node: { ...DONE, data: { ...DONE.data, status, phases: [{ key: 'k', phase: '校对', members: [member(4, '审校', 'child-4', status)] }] } } });
+    absent(runStop(), status);
+  }
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+});
+
+it('Stop posts the run id, shows 停止中… while it waits, and the button leaves once the Host accepted', async () => {
+  let answer = null;
+  const asked = [];
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: (call) => { asked.push(call); return answer ? answer() : { status: 503, json: {} }; } } });
+  let release;
+  answer = () => new Promise((resolve) => { release = () => resolve({ json: { ok: true, runId: RUN_ID, mode: 'job', kill: 'requested', interrupted: ['child-3'], failed: [] } }); });
+  await env.click(runStop());
+  assert.deepEqual(asked.map((call) => [call.method, call.body]), [['POST', { runId: RUN_ID }]], 'POST /stop with the node id as runId');
+  assert.equal(env.text(runStop()), '停止中…');
+  assert.equal(runStop().disabled, true);
+  assert.equal(runStop().getAttribute('aria-busy'), 'true');
+  await env.click(runStop());
+  assert.equal(asked.length, 1, 'disabled: a second click asks nothing');
+  await harness.act(async () => { release(); });
+  await env.flush();
+  absent(runStop(), 'the Host accepted: the button goes, the engine settles the run');
+  absent(env.q('.dwf-rc-alert'), 'a clean stop reports nothing');
+  assert.equal(env.text(env.q('.dwf-rc-status')), '运行中', 'the status is the engine\'s to settle, not the button\'s');
+  // The read after the stop shows the settlement as it comes.
+  env.setRoute('timeline', () => ({ json: DONE_TIMELINE }));
+  assert.ok(await env.waitFor(() => env.text(env.q('.dwf-rc-status')) === '已完成'), 'the lamp follows the engine');
+  absent(runStop());
+  // A run that ends without a stop asked shows the button gone with its status.
+  assert.deepEqual(figures(), [['耗时', '4m 0s'], ['子智能体', '4'], ['阶段', '5']]);
+});
+
+it('a stop the Host could only partly do says so; a stop that fails says why and the button stays', async () => {
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: () => ({ json: { ok: true, runId: RUN_ID, mode: 'agents', interrupted: [], failed: [{ childId: 'child-3', reason: 'not running' }] } }) } });
+  await env.click(runStop());
+  absent(runStop(), 'accepted all the same');
+  const note = env.q('.dwf-rc-alert[data-tone=warn]');
+  present(note, 'the partial stop is said');
+  assert.equal(env.text(note.querySelector('.dwf-rc-alert-text')), '部分子智能体未能停止');
+  assert.equal(note.getAttribute('role'), 'status');
+  // mode and interrupted are not spelled out.
+  assert.equal(/job|agents|child-3/.test(note.textContent), false);
+  // It dismisses itself, or with its close button.
+  await env.click(note.querySelector('.dwf-rc-panel-close'));
+  absent(env.q('.dwf-rc-alert'));
+  await env.dispose();
+  env = undefined;
+
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: () => ({ status: 409, json: { error: { code: 'not_running', message: 'run ' + RUN_ID + ' already ended' } } }) } });
+  await env.click(runStop());
+  present(runStop(), 'a failed stop leaves the button');
+  assert.equal(runStop().disabled, false);
+  assert.equal(env.text(env.q('.dwf-rc-alert')), '停止失败：run ' + RUN_ID + ' already ended');
+  assert.equal(env.q('.dwf-rc-alert').getAttribute('role'), 'alert');
+  // The run ends: the message goes with its status.
+  await env.setProps({ node: DONE });
+  absent(env.q('.dwf-rc-alert'));
+  await env.dispose();
+  env = undefined;
+
+  // The network is down, then the Host answers nothing usable.
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: () => ({ reject: new TypeError('fetch failed') }) } });
+  await env.click(runStop());
+  assert.match(env.text(env.q('.dwf-rc-alert-text')), /^停止失败：.*fetch failed$/);
+  await env.dispose();
+  env = undefined;
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: () => ({ json: { ok: false } }) } });
+  await env.click(runStop());
+  assert.equal(env.text(env.q('.dwf-rc-alert-text')), '停止失败：DSH 没有接受这次请求');
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+});
+
+it('再次运行 and 在对话里修订 appear on a completed or failed run whose saved workflow resolves and whose record is found; nothing is read otherwise', async () => {
+  // A running run reads neither the record nor the saved workflow.
+  await open({ routes: { ...doneRoutes(), timeline: () => ({ json: TIMELINE }) } });
+  assert.deepEqual(env.calls.map((call) => call.route), ['/api/dsh-workflows/timeline']);
+  await env.dispose();
+  env = undefined;
+
+  await openDone(doneRoutes(), DONE, { sessionId: 's-done' });
+  const reads = env.calls.filter((call) => call.route !== '/api/dsh-workflows/timeline');
+  assert.deepEqual(reads.map((call) => [call.route, call.query.get('name'), call.query.get('limit'), call.query.get('cwd')]), [
+    ['/api/dsh-workflows/get', 'release-notes', null, 'D:/Work_Project/demo'],
+    ['/api/dsh-workflows/runs', 'release-notes', '50', null],
+  ]);
+  assert.deepEqual(acts(), ['再次运行', '在对话里修订'], 'in the figure row, after the numbers');
+  assert.equal(env.q('.dwf-rc-acts').parentElement.className, 'dwf-rc-figure');
+  // Each is read once: no polling of a finished run.
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  await env.flush();
+  assert.equal(env.calls.length, 3);
+  env.setLang('en');
+  assert.deepEqual(acts(), ['Run again', 'Revise in chat']);
+  env.setLang('zh');
+  // A failed run has them too.
+  await env.setProps({ node: { ...DONE, data: { ...DONE.data, status: 'failed' } } });
+  assert.deepEqual(acts(), ['再次运行', '在对话里修订']);
+  await env.dispose();
+  env = undefined;
+  // Stopped or interrupted: no (a card mounted with a timeline that agrees).
+  for (const [status, liveStatus] of [['cancelled', 'cancelled'], ['interrupted', 'running']]) {
+    await openDone(doneRoutes({ timeline: () => ({ json: { ...DONE_TIMELINE, status: liveStatus } }) }), { ...DONE, data: { ...DONE.data, status } }, { sessionId: 'session-' + status });
+    assert.equal(env.q('.dwf-rc').getAttribute('data-run-status'), status);
+    assert.deepEqual(figures().map(([, value]) => value), ['4m 0s', '4', '5'], status + ': the figure row stays');
+    assert.deepEqual(acts(), [], status + ': no entries');
+    await env.dispose();
+    env = undefined;
+  }
+
+  // No record of this run among the last fifty: no entries, though the figure stands.
+  await openDone(doneRoutes({ runs: () => ({ json: { items: [OTHER] } }) }), DONE, { sessionId: 's-norec' });
+  assert.deepEqual(figures(), [['耗时', '4m 0s'], ['子智能体', '4'], ['阶段', '5']]);
+  assert.deepEqual(acts(), [], 'no record, no entries');
+  await env.dispose();
+  env = undefined;
+  // The saved workflow is gone (or cannot be read): the record alone is not enough.
+  for (const get of [() => NO_WORKFLOW, () => ({ status: 500, json: { error: { code: 'internal', message: 'EACCES' } } })]) {
+    await openDone(doneRoutes({ get }), DONE, { sessionId: 's-nofile' });
+    assert.deepEqual(acts(), []);
+    absent(env.q('.dwf-rc-error'), 'nothing is said: the entries simply are not there');
+    await env.dispose();
+    env = undefined;
+  }
+  // No folder known for the Session: nothing is read at all.
+  await openDone(doneRoutes(), DONE, { cwd: undefined });
+  assert.deepEqual(env.calls.map((call) => call.route), ['/api/dsh-workflows/timeline']);
+  assert.deepEqual(acts(), []);
+});
+
+it('再次运行 opens the run dialog prefilled from the record, submits run for the record folder, says 已启动 and opens the new Session', async () => {
+  await openDone(doneRoutes({ run: () => ({ json: { ok: true, runId: 'run-new', jobId: 'job-new', sessionId: 's-new' } }) }), DONE, { sessionId: 's-rerun' });
+  const trigger = env.button('再次运行', env.q('.dwf-rc'));
+  await env.click(trigger);
+  const dialog = env.q('.dwf-dialog');
+  present(dialog, 'the page\'s run dialog, over the timeline');
+  assert.equal(env.text(dialog.querySelector('.dwf-dialogTitle')), '运行「release-notes」');
+  // Declared arguments take the record's values by their type; one the record carried that the file
+  // no longer declares is a string field; one the record lacked stays empty.
+  assert.deepEqual(['version', 'rounds', 'strict', 'extra'].map((name) => [name, field(name).value, field(name).type || field(name).tagName.toLowerCase()]), [
+    ['version', '1.2.0', 'text'], ['rounds', '3', 'number'], ['strict', '', 'select-one'], ['extra', 'x', 'text'],
+  ]);
+  // The Script panel shares the read of the saved workflow: nothing is asked twice.
+  assert.equal(env.calls.filter((call) => call.route === '/api/dsh-workflows/get').length, 1);
+  await type(field('rounds'), '5');
+  await submit(env.q('#dwf-run-form'));
+  const [call] = post('run');
+  assert.deepEqual([call.body.cwd, call.body.name, call.body.args, call.body.scope], ['D:/Work_Project/demo', 'release-notes', { version: '1.2.0', rounds: 5, extra: 'x' }, undefined], 'the record\'s cwd and args, no scope for a project workflow');
+  absent(env.q('.dwf-dialog'), 'the dialog closes on success');
+  assert.equal(env.text(env.q('.dwf-rc-note')), '已启动');
+  assert.ok(await env.waitFor(() => env.openCalls.length === 1), 'the new Session opens after the note paints');
+  assert.deepEqual(env.openCalls, ['s-new'], 'the Host\'s session id, as a plain address');
+  assert.equal(env.text(env.q('.dwf-rc-status')), '已完成', 'the old card stays as it was');
+  // Cancel leaves everything alone, and focus returns to the button.
+  await env.click(env.button('再次运行', env.q('.dwf-rc')));
+  await env.click(env.button('取消', env.q('.dwf-dialog')));
+  absent(env.q('.dwf-dialog'));
+  assert.equal(post('run').length, 1);
+  assert.equal(env.button('再次运行', env.q('.dwf-rc')) === globalThis.document.activeElement, true, 'focus is back on the button that opened the dialog');
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+});
+
+it('a shadowed global workflow runs with scope global and its revision keeps it global; the handoff is said', async () => {
+  const global = { ...SAVED, scope: 'global', path: 'C:/Users/example/.dsh/workflows/release-notes.dwf.js', shadowed: true, args: {} };
+  const routes = doneRoutes({ get: () => ({ json: global }), run: () => ({ json: { ok: true, handoff: true, sessionId: 's-hand' } }) });
+  await openDone(routes, DONE, { sessionId: 's-global' });
+  await env.click(env.button('再次运行', env.q('.dwf-rc')));
+  assert.ok(env.q('.dwf-dialogIntro'), 'the dialog says which copy it runs');
+  await submit(env.q('#dwf-run-form'));
+  assert.deepEqual([post('run')[0].body.name, post('run')[0].body.scope, post('run')[0].body.args], ['release-notes', 'global', { version: '1.2.0', rounds: '3', extra: 'x' }], 'scope global; a file that declares nothing runs the record as string fields');
+  assert.equal(env.text(env.q('.dwf-rc-note')), '已交给 Agent', 'the approval fallback hands the run to the Agent');
+  // Revise: the path of the global copy, and the sentence that keeps it global.
+  await env.click(env.button('在对话里修订', env.q('.dwf-rc')));
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '修订工作流「release-notes」');
+  assert.equal(env.text(env.q('.dwf-deletePath')), global.path);
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「release-notes」（' + global.path + '）\n它是全局工作流，保存时保持 scope: "global"。');
+  await type(env.q('#dwf-revise-brief'), ' 加上校验 ');
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「release-notes」（' + global.path + '）：加上校验\n它是全局工作流，保存时保持 scope: "global"。');
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await submit(env.q('#dwf-revise-form'));
+  assert.deepEqual(post('create').map((call) => call.body), [{ cwd: 'D:/Work_Project/demo', brief: '请修订工作流「release-notes」（' + global.path + '）：加上校验\n它是全局工作流，保存时保持 scope: "global"。' }]);
+  assert.equal(env.text(env.q('.dwf-rc-note')), '已交给 Agent');
+  await env.waitFor(() => env.openCalls.length === 2);
+  assert.deepEqual(env.openCalls, ['s-hand', 's-revise']);
+});
+
+it('在对话里修订 posts the template brief without the global sentence, and a Session that cannot be opened is said', async () => {
+  await openDone(doneRoutes({ create: () => ({ json: { ok: true, sessionId: 's-revise' } }) }), DONE, { sessionId: 's-revise' });
+  await env.click(env.button('在对话里修订', env.q('.dwf-rc')));
+  assert.equal(env.text(env.q('.dwf-deletePath')), SAVED.path);
+  await submit(env.q('#dwf-revise-form'));
+  assert.deepEqual(post('create')[0].body, { cwd: 'D:/Work_Project/demo', brief: '请修订工作流「release-notes」（' + SAVED.path + '）' });
+  await env.waitFor(() => env.openCalls.length === 1);
+  await env.dispose();
+  env = undefined;
+
+  // The workspace service throws: the note says why, the card stays.
+  await openDone(doneRoutes({ create: () => ({ json: { ok: true, sessionId: 's-revise' } }) }), DONE, { sessionId: 's-fail' }, { uiWorkspace: 'throw' });
+  await env.click(env.button('在对话里修订', env.q('.dwf-rc')));
+  await submit(env.q('#dwf-revise-form'));
+  assert.ok(await env.waitFor(() => env.q('.dwf-rc-alert') !== null), 'the failure is said in the card');
+  assert.equal(env.text(env.q('.dwf-rc-alert-text')), '打不开会话：uiWorkspace rejected the address');
+  assert.equal(env.text(env.q('.dwf-rc-status')), '已完成');
+  await env.dispose();
+  env = undefined;
+
+  // A start the Host refuses keeps the dialog open with the page's own error box.
+  await openDone(doneRoutes({ run: () => ({ status: 422, json: { error: { code: 'invalid_workflow', message: 'line 9: unexpected token' } } }) }), DONE, { sessionId: 's-bad' });
+  await env.click(env.button('再次运行', env.q('.dwf-rc')));
+  await submit(env.q('#dwf-run-form'));
+  present(env.q('.dwf-dialog'), 'the dialog stays for the user to see why');
+  assert.match(env.text(env.q('.dwf-errorBoxText')), /^line 9: unexpected token/);
+  absent(env.q('.dwf-rc-note'));
+  assert.deepEqual(env.openCalls, []);
 });
 
 after(() => { /* the module cache is process-wide and garbage-collected with the process */ });

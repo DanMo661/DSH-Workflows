@@ -194,7 +194,7 @@ it('selecting a row opens the detail: description, when to use, arguments, file,
   const pre = pane.querySelector('.dwf-script pre');
   assert.equal(pre.textContent, fixtures.script);
   assert.equal(pre.getAttribute('aria-label'), '脚本');
-  assert.match(pane.querySelector('.dwf-scriptBar').textContent, /^脚本 · 11 行复制$/);
+  assert.match(pane.querySelector('.dwf-scriptBar').textContent, /^脚本 · 11 行复制复制路径$/);
   assert.equal(pane.querySelector('.dwf-scriptBar button').textContent, '复制');
   assert.match(env.text(pane), /只读。要修改，在对话里让 Agent 改写这个文件。/);
 
@@ -207,7 +207,7 @@ it('selecting a row opens the detail: description, when to use, arguments, file,
   assert.equal(runsTable.querySelectorAll('tbody tr').length, 4);
 
   const buttons = env.qa('.dwf-actions button', pane).map((button) => button.textContent);
-  assert.deepEqual(buttons, ['运行', '提升为全局', '删除']);
+  assert.deepEqual(buttons, ['运行', '再次运行', '在对话里修订', '提升为全局', '编辑', '删除']);
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 });
 
@@ -218,8 +218,8 @@ it('a workflow without arguments and without whenToUse renders the empty-argumen
   assert.equal(env.text(pane.querySelector('h2')), 'lint-all');
   assert.match(env.text(pane), /没有参数，直接运行即可。/);
   assert.equal(env.qa('.dwf-sectionTitle', pane).map((el) => el.textContent).includes('适用场景'), false, 'no 适用场景 section without whenToUse');
-  assert.deepEqual(env.qa('table.dwf-table th', pane).map((cell) => cell.textContent), ['时间', '状态', '参数', '会话'], 'no arguments table, only the run history table');
-  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['运行', '删除']);
+  assert.deepEqual(env.qa('table.dwf-table th', pane).map((cell) => cell.textContent), ['时间', '状态', '参数', '操作', '会话'], 'no arguments table, only the run history table');
+  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['运行', '再次运行', '在对话里修订', '编辑', '删除']);
   assert.equal(callsTo('get')[0].query.get('scope'), 'global');
 });
 
@@ -241,6 +241,9 @@ it('a workflow that failed to parse is marked red in the list with its reason an
   assert.equal(run.title, '这个文件的头部解析失败，修好之前不能运行。');
   assert.equal(env.button('提升为全局', pane).disabled, true);
   assert.equal(env.button('删除', pane).disabled, false);
+  assert.equal(env.button('再次运行', pane).disabled, true, 'an invalid workflow cannot run');
+  assert.equal(env.button('编辑', pane), undefined, 'nor be edited here');
+  assert.equal(env.button('在对话里修订', pane).disabled, false, 'but the Agent can repair it');
 });
 
 it('a global workflow shadowed by a project one explains itself: run and delete act on the global copy, no promote', async () => {
@@ -252,7 +255,7 @@ it('a global workflow shadowed by a project one explains itself: run and delete 
   assert.equal(env.text(pane.querySelector('.dwf-notice')), '被项目里的同名工作流覆盖：命令会优先用项目那一份，这里的「运行」和「删除」只作用于全局的这一份。');
   assert.equal(pane.querySelector('.dwf-notice').getAttribute('role'), 'status');
   assert.equal(env.button('运行', pane).disabled, false, 'the global copy itself can be run');
-  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['运行', '删除'], 'promote makes no sense for a copy that is already global');
+  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['运行', '再次运行', '在对话里修订', '编辑', '删除'], 'promote makes no sense for a copy that is already global');
   assert.equal(callsTo('get')[0].query.get('scope'), 'global');
   assert.equal(env.text(pane.querySelector('h2')), 'code-review');
   assert.equal(env.text(pane.querySelector('.dwf-detailName .dwf-tag')), '全局');
@@ -418,4 +421,290 @@ it('arrow keys move focus between rows and the list is reachable by keyboard', a
   assert.ok(env.document.activeElement === rows[3]);
   assert.equal(rows[0].tabIndex, 0, 'rows are plain buttons: natively tabbable');
   assert.equal(env.q('h1').tabIndex, -1);
+});
+
+// ---- CONTRACT §9.4: detail-page additions ------------------------------------------------------
+const detail = () => env.q('.dwf-detail');
+const openDetail = async (name = 'code-review') => { await env.mount(); await env.click(env.row(name)); };
+const metaField = (field, row) => (row === undefined ? env.q('[data-meta-field="' + field + '"]', detail()) : env.q('[data-meta-row="' + row + '"][data-meta-field="' + field + '"]', detail()));
+const saveBar = () => env.q('.dwf-metaBar', detail());
+
+it('the metadata editor opens from 编辑, shows the file as field text and stays quiet while clean', async () => {
+  await openDetail();
+  assert.ok(env.q('#dwf-meta-form') === null, 'the detail starts in read mode');
+  assert.match(env.text(detail()), /Review the current changes for a given focus\./);
+  await env.click(env.button('编辑', detail()));
+  const form = env.q('#dwf-meta-form');
+  assert.ok(form, 'the editor replaces the description and argument sections');
+  assert.equal(env.q('dl.dwf-meta code', detail()).textContent, fixtures.ROOT + '/.dsh/workflows/code-review.dwf.js', 'the read-only facts stay');
+  assert.ok(env.button('编辑', detail()).getAttribute('aria-pressed'), 'the toggle says it is on');
+  assert.deepEqual(env.qa('[data-meta-field]', form).map((input) => [input.dataset.metaRow ?? '', input.dataset.metaField, input.value]).slice(0, 4), [
+    ['', 'description', 'Review the current changes for a given focus.'],
+    ['', 'whenToUse', 'Use before opening a pull request.'],
+    ['0', 'name', 'focus'],
+    ['0', 'type', 'string'],
+  ]);
+  const first = env.qa('tr', form.querySelector('tbody'))[0];
+  assert.deepEqual(env.qa('[data-meta-field]', first).filter((input) => input.dataset.metaField !== 'required').map((input) => [input.dataset.metaField, input.tagName.toLowerCase(), input.value]), [
+    ['name', 'input', 'focus'], ['type', 'select', 'string'], ['default', 'input', ''], ['description', 'input', 'What to look at'],
+  ]);
+  assert.equal(first.querySelector('[data-meta-field="required"]').checked, true);
+  const round = env.qa('tr', form.querySelector('tbody'))[1];
+  assert.deepEqual(env.qa('[data-meta-field]', round).filter((input) => input.dataset.metaField !== 'required').map((input) => [input.dataset.metaField, input.tagName.toLowerCase(), input.value]), [
+    ['name', 'input', 'maxRounds'], ['type', 'select', 'number'], ['default', 'input', '2'], ['description', 'input', 'How many passes'],
+  ]);
+  const json = env.qa('tr', form.querySelector('tbody'))[3];
+  assert.equal(json.querySelector('[data-meta-field="default"]').tagName, 'TEXTAREA', 'a json default is edited as text, like the run form');
+  assert.equal(json.querySelector('[data-meta-field="default"]').value, '');
+  assert.equal(saveBar(), null, 'nothing to save yet');
+  assert.equal(callsTo('update-meta').length, 0);
+});
+
+it('editing shows the save bar; 放弃更改 restores the file and leaves the editor; a clean editor hides the bar again', async () => {
+  await openDetail();
+  await env.click(env.button('编辑', detail()));
+  await env.type(metaField('description'), 'Changed');
+  assert.equal(env.text(saveBar().querySelector('[role="status"]')), '元数据有尚未保存的更改。');
+  assert.deepEqual(env.qa('button', saveBar()).map((button) => button.textContent), ['放弃更改', '保存元数据']);
+  await env.type(metaField('description'), fixtures.listReview.description);
+  assert.equal(saveBar(), null, 'back to the file: nothing to save');
+  await env.type(metaField('description'), 'Changed');
+  // Escape in a dirty editor does not throw the edits away; it leaves the editor once clean.
+  await env.press(env.q('#dwf-meta-form'), 'Escape');
+  assert.ok(env.q('#dwf-meta-form'), 'a dirty editor keeps Escape for itself');
+  assert.ok(detail(), 'and the detail stays open');
+  await env.click(env.button('放弃更改', saveBar()));
+  assert.ok(env.q('#dwf-meta-form'), 'the editor stays open');
+  assert.equal(metaField('description').value, fixtures.listReview.description, 'the file text is back');
+  assert.equal(saveBar(), null);
+  await env.press(env.q('#dwf-meta-form'), 'Escape');
+  assert.ok(env.q('#dwf-meta-form') === null, 'Escape in a clean editor leaves it');
+  assert.ok(detail(), 'the detail itself stays');
+  assert.equal(callsTo('update-meta').length, 0, 'nothing was sent');
+});
+
+it('saving posts update-meta with the header only, re-reads the detail and the list, and closes the editor', async () => {
+  let stored = fixtures.listReview;
+  env.setRoute('update-meta', ({ body }) => { stored = { ...fixtures.listReview, ...body.meta, updatedAt: '2026-12-02T04:00:00.000Z' }; return { json: { ok: true, path: fixtures.listReview.path, scope: 'project', warnings: [] } }; });
+  env.setRoute('get', () => ({ json: { ...stored, script: fixtures.script } }));
+  env.setRoute('list', () => ({ json: { items: [stored, ...fixtures.items.slice(1)] } }));
+  await openDetail();
+  const getsBefore = callsTo('get').length;
+  const listsBefore = callsTo('list').length;
+  await env.click(env.button('编辑', detail()));
+  await env.type(metaField('description'), '  Review the changes, stricter.  ');
+  await env.type(metaField('whenToUse'), '   ');
+  await env.type(metaField('description', '0'), 'Look here');
+  await env.click(metaField('required', '0')); // focus is no longer required
+  await env.type(metaField('default', '1'), '4');
+  await env.type(metaField('default', '2'), 'true'); // a boolean default is a select, as in the run form
+  await env.type(metaField('default', '3'), '{"a":1}');
+  await env.click(env.button('添加参数', detail()));
+  await env.type(metaField('name', '4'), 'mode');
+  await env.type(metaField('type', '4'), 'number');
+  await env.type(metaField('default', '4'), '3.5');
+  await env.type(metaField('description', '4'), ' How thorough ');
+  // Removing a row: the tags argument goes.
+  await env.click(env.q('tbody tr:nth-child(4) button[aria-label="删除参数 tags"]', env.q('#dwf-meta-form')));
+  assert.equal(env.qa('tbody tr', env.q('#dwf-meta-form')).length, 4);
+  await env.click(env.button('保存元数据', saveBar()));
+  const sent = callsTo('update-meta');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].method, 'POST');
+  assert.equal(sent[0].headers['content-type'], 'application/json');
+  assert.deepEqual(sent[0].body, {
+    cwd: fixtures.ROOT,
+    name: 'code-review',
+    scope: 'project',
+    meta: {
+      description: 'Review the changes, stricter.',
+      args: {
+        focus: { type: 'string', required: false, description: 'Look here' },
+        maxRounds: { type: 'number', required: false, default: 4, description: 'How many passes' },
+        strict: { type: 'boolean', required: false, default: true, description: 'Fail on warnings' },
+        mode: { type: 'number', required: false, default: 3.5, description: 'How thorough' },
+      },
+    },
+  });
+  assert.ok('script' in sent[0].body === false && 'script' in sent[0].body.meta === false, 'the script never travels');
+  assert.equal('whenToUse' in sent[0].body.meta, false, 'a blanked whenToUse is dropped');
+  assert.ok(env.q('#dwf-meta-form') === null, 'the editor closed');
+  assert.equal(callsTo('get').length, getsBefore + 1, 'the detail was read again');
+  assert.equal(callsTo('list').length, listsBefore + 1, 'and so was the list');
+  await env.flush();
+  assert.match(env.text(detail()), /Review the changes, stricter\./);
+  assert.equal(env.row('code-review').querySelector('.dwf-rowText').textContent, 'Review the changes, stricter.');
+  assert.match(env.text(env.q('.dwf-toast')), /^元数据已保存/);
+  assert.ok(env.q('table.dwf-table:not(.dwf-argEdit)', detail()), 'back to the read-only argument table');
+});
+
+it('a refused save keeps the editor and its edits with the Host message; a bad field blocks the request', async () => {
+  env.setRoute('update-meta', () => ({ status: 500, json: { error: { code: 'internal', message: 'header did not read back: line 2' } } }));
+  await openDetail();
+  await env.click(env.button('编辑', detail()));
+  await env.type(metaField('description'), 'Will not stick');
+  await env.click(env.button('保存元数据', saveBar()));
+  assert.equal(callsTo('update-meta').length, 1);
+  const alert = env.q('#dwf-meta-form .dwf-errorBox');
+  assert.equal(alert.getAttribute('role'), 'alert');
+  assert.match(env.text(alert), /保存元数据失败/);
+  assert.match(env.text(alert), /header did not read back/);
+  assert.equal(env.text(alert.querySelector('.dwf-errorBoxCode')), 'internal');
+  assert.equal(metaField('description').value, 'Will not stick', 'the edits stay');
+  assert.equal(env.button('保存元数据', saveBar()).disabled, false, 'busy state cleared');
+  // Field checks: an empty description, a duplicate name and a default that does not fit its type.
+  await env.type(metaField('description'), '   ');
+  await env.type(metaField('default', '1'), 'yes');
+  await env.type(metaField('name', '2'), 'focus');
+  await env.type(metaField('default', '3'), '{bad');
+  await env.submit(env.q('#dwf-meta-form'));
+  assert.equal(callsTo('update-meta').length, 1, 'nothing is sent');
+  assert.equal(env.text(env.q('#dwf-meta-description-error')), '说明不能为空');
+  assert.equal(env.text(env.q('#dwf-meta-form tbody tr:nth-child(2) .dwf-fieldError')), '「maxRounds」的默认值必须是数字');
+  assert.equal(env.text(env.q('#dwf-meta-form tbody tr:nth-child(3) .dwf-fieldError')), '参数名「focus」重复了');
+  assert.equal(env.text(env.q('#dwf-meta-form tbody tr:nth-child(4) .dwf-fieldError')), '「tags」的默认值不是合法的 JSON');
+  assert.equal(metaField('description').getAttribute('aria-invalid'), 'true');
+  await env.type(metaField('name', '2'), 'focus!');
+  await env.submit(env.q('#dwf-meta-form'));
+  assert.equal(env.text(env.q('#dwf-meta-form tbody tr:nth-child(3) .dwf-fieldError')), '「focus!」不是合法的参数名：只能用字母、数字、_ 和 -，并以字母或 _ 开头');
+  await env.type(metaField('name', '2'), 'strict');
+  await env.type(metaField('default', '1'), '2');
+  await env.type(metaField('default', '3'), '{"ok":true}');
+  await env.type(metaField('description'), 'Fine again');
+  assert.ok(env.q('#dwf-meta-form .dwf-fieldError') === null, 'every field error is gone');
+  await env.submit(env.q('#dwf-meta-form'));
+  assert.equal(callsTo('update-meta').length, 2, 'sent once everything fits');
+});
+
+it('a workflow whose header does not parse offers no editor; a global copy posts scope: global', async () => {
+  await openDetail('broken-flow');
+  assert.equal(env.button('编辑', detail()), undefined);
+  assert.ok(env.q('#dwf-meta-form') === null);
+  env.setRoute('update-meta', () => ({ json: { ok: true, path: 'C:/Users/example/.dsh/workflows/lint-all.dwf.js', scope: 'global', warnings: ['参数 speed 的默认值与类型不符，已丢弃'] } }));
+  await env.click(env.row('lint-all'));
+  await env.click(env.button('编辑', detail()));
+  assert.equal(metaField('description').value, 'Lint every package.');
+  assert.ok(env.q('tbody tr', env.q('#dwf-meta-form')) === null, 'no arguments: the table is empty and the add button is there');
+  assert.match(env.text(env.q('#dwf-meta-form')), /没有参数，直接运行即可。/);
+  await env.type(metaField('description'), 'Lint every package, twice.');
+  await env.click(env.button('保存元数据', saveBar()));
+  assert.deepEqual(callsTo('update-meta')[0].body, { cwd: fixtures.ROOT, name: 'lint-all', scope: 'global', meta: { description: 'Lint every package, twice.', args: {} } });
+  await env.flush();
+  const notes = env.qa('.dwf-detail .dwf-notice');
+  assert.ok(notes.some((note) => note.getAttribute('role') === 'status' && env.text(note.querySelector('.dwf-noticeTitle')) === '文件头部的提醒' && env.text(note.querySelector('.dwf-noticeBody')) === '文件头部的提醒参数 speed 的默认值与类型不符，已丢弃'), 'the warnings of the answer are listed');
+});
+
+it('复制路径 copies the file path and says so', async () => {
+  const copied = [];
+  Object.defineProperty(env.win.navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { copied.push(text); } } });
+  await openDetail();
+  const bar = detail().querySelector('.dwf-scriptBar');
+  assert.deepEqual(env.qa('button', bar).map((button) => button.textContent), ['复制', '复制路径']);
+  assert.equal(bar.querySelectorAll('button')[1].title, fixtures.listReview.path);
+  await env.click(bar.querySelectorAll('button')[1]);
+  assert.deepEqual(copied, [fixtures.ROOT + '/.dsh/workflows/code-review.dwf.js']);
+  assert.equal(env.text(env.q('.dwf-toast')), '已复制路径');
+  assert.equal(callsTo('get').length, 1, 'the path comes from the detail already loaded');
+});
+
+it('再次运行 on the detail prefills the run dialog from the newest record and submits through run', async () => {
+  env.setRoute('run', () => ({ json: { ok: true, runId: 'run-9', jobId: 'job-9', sessionId: 's-new' } }));
+  await openDetail();
+  await env.click(env.button('再次运行', detail()));
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '运行「code-review」');
+  // r-3 is the newest record: { focus: 'auth', maxRounds: 3, strict: true }; tags was not given, so it is empty.
+  assert.deepEqual(env.qa('[data-arg]', env.q('.dwf-dialog')).map((input) => [input.dataset.arg, input.value]), [
+    ['focus', 'auth'], ['maxRounds', '3'], ['strict', 'true'], ['tags', ''],
+  ]);
+  await env.click(env.button('运行', env.q('.dwf-dialog')));
+  assert.deepEqual(callsTo('run')[0].body, { cwd: fixtures.ROOT, name: 'code-review', args: { focus: 'auth', maxRounds: 3, strict: true } });
+  assert.equal(await env.waitFor(() => env.openCalls.length === 1), true);
+});
+
+it('再次运行 on a history row prefills from that record; a name the file no longer declares becomes a string field', async () => {
+  env.setRoute('runs', () => ({ json: { items: [
+    { id: 'r-9', name: 'code-review', scope: 'project', args: { focus: 'auth', extra: 5, tags: [1, 2] }, sessionId: 's-9', cwd: fixtures.ROOT, startedAt: '2026-11-30T09:00:00.000Z', endedAt: '2026-11-30T09:05:00.000Z', status: 'completed' },
+    { id: 'r-8', name: 'code-review', scope: 'project', args: {}, sessionId: 's-8', cwd: fixtures.ROOT, startedAt: '2026-11-29T09:00:00.000Z', endedAt: '2026-11-29T09:05:00.000Z', status: 'completed' },
+  ] } }));
+  await openDetail();
+  const rows = env.qa('tbody tr', env.q('section[aria-label="运行历史"]'));
+  assert.deepEqual(env.qa('.dwf-runActions button', rows[0]).map((button) => button.textContent), ['再次运行', '在对话里修订']);
+  await env.click(env.button('再次运行', rows[1]));
+  assert.deepEqual(env.qa('[data-arg]', env.q('.dwf-dialog')).map((input) => [input.dataset.arg, input.value]), [['focus', ''], ['maxRounds', '2'], ['strict', 'false'], ['tags', '']], 'a record without arguments gives the plain form');
+  await env.press(env.q('.dwf-dialog'), 'Escape');
+  assert.ok(env.q('section[aria-label="运行历史"]'), 'the row button did not open the timeline');
+  await env.click(env.button('再次运行', rows[0]));
+  assert.deepEqual(env.qa('[data-arg]', env.q('.dwf-dialog')).map((input) => [input.dataset.arg, input.type, input.value]), [
+    ['focus', 'text', 'auth'], ['maxRounds', 'number', '2'], ['strict', 'select-one', 'false'], ['tags', 'textarea', '[1,2]'], ['extra', 'text', '5'],
+  ]);
+  assert.equal(env.text(env.q('label[for="dwf-arg-extra"]')), 'extrastring', 'undeclared names fall back to string');
+  await env.submit(env.q('#dwf-run-form'));
+  assert.deepEqual(callsTo('run')[0].body, { cwd: fixtures.ROOT, name: 'code-review', args: { focus: 'auth', maxRounds: 2, strict: false, tags: [1, 2], extra: '5' } });
+});
+
+it('再次运行 with no run record opens the plain form', async () => {
+  env.setRoute('runs', () => ({ json: { items: [] } }));
+  await openDetail();
+  await env.click(env.button('再次运行', detail()));
+  assert.deepEqual(env.qa('[data-arg]', env.q('.dwf-dialog')).map((input) => [input.dataset.arg, input.value]), [['focus', ''], ['maxRounds', '2'], ['strict', 'false'], ['tags', '']]);
+});
+
+it('在对话里修订 posts the template brief with the supplement, then opens the Session', async () => {
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await openDetail();
+  const trigger = env.button('在对话里修订', detail());
+  await env.click(trigger);
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '修订工作流「code-review」');
+  assert.equal(env.text(env.q('.dwf-deletePath')), fixtures.listReview.path);
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「code-review」（' + fixtures.listReview.path + '）', 'nothing to add: the first sentence alone');
+  assert.ok(env.document.activeElement === env.q('#dwf-revise-brief'));
+  await env.type(env.q('#dwf-revise-brief'), ' 加一个参数决定是否跳过测试 ');
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「code-review」（' + fixtures.listReview.path + '）：加一个参数决定是否跳过测试', 'the preview follows the typing');
+  await env.click(env.button('开始', env.q('.dwf-dialog')));
+  const sent = callsTo('create');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].method, 'POST');
+  assert.deepEqual(sent[0].body, { cwd: fixtures.ROOT, brief: '请修订工作流「code-review」（' + fixtures.listReview.path + '）：加一个参数决定是否跳过测试' });
+  assert.ok(env.q('.dwf-dialog') === null);
+  assert.match(env.text(env.q('.dwf-toast')), /已交给 Agent/);
+  assert.equal(await env.waitFor(() => env.openCalls.length === 1), true);
+  assert.deepEqual(env.openCalls, ['s-revise']);
+});
+
+it('a global workflow appends the keep-it-global sentence, also from a history row', async () => {
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await openDetail('lint-all');
+  await env.click(env.button('在对话里修订', detail()));
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「lint-all」（C:/Users/example/.dsh/workflows/lint-all.dwf.js）\n它是全局工作流，保存时保持 scope: "global"。');
+  await env.type(env.q('#dwf-revise-brief'), ' 也检查样式');
+  await env.click(env.button('开始', env.q('.dwf-dialog')));
+  assert.equal(callsTo('create')[0].body.brief, '请修订工作流「lint-all」（C:/Users/example/.dsh/workflows/lint-all.dwf.js）：也检查样式\n它是全局工作流，保存时保持 scope: "global"。');
+  // The shadowed global copy is global too; the row entry of the history uses the same template.
+  env.setRoute('runs', () => ({ json: { items: [{ id: 'r-1', name: 'code-review', scope: 'global', args: {}, sessionId: 's-7', cwd: fixtures.ROOT, startedAt: '2026-11-28T08:00:00.000Z', endedAt: '2026-11-28T08:05:00.000Z', status: 'failed' }] } }));
+  await env.click(env.qa('.dwf-row')[4]);
+  await env.click(env.button('在对话里修订', env.q('section[aria-label="运行历史"] tbody')));
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '修订工作流「code-review」');
+  await env.type(env.q('#dwf-revise-brief'), '修一下');
+  await env.click(env.button('开始', env.q('.dwf-dialog')));
+  assert.equal(callsTo('create')[1].body.brief, '请修订工作流「code-review」（C:/Users/example/.dsh/workflows/code-review.dwf.js）：修一下\n它是全局工作流，保存时保持 scope: "global"。');
+});
+
+it('an invalid workflow can be revised in a conversation', async () => {
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await openDetail('broken-flow');
+  assert.equal(env.button('在对话里修订', detail()).disabled, false);
+  await env.click(env.button('在对话里修订', detail()));
+  await env.click(env.button('开始', env.q('.dwf-dialog')));
+  assert.equal(callsTo('create')[0].body.brief, '请修订工作流「broken-flow」（' + fixtures.listBroken.path + '）');
+});
+
+it('the per-run entries and the editor toggle: editing turns the other entries off, 编辑 again closes the editor', async () => {
+  await openDetail('release-notes');
+  await env.click(env.button('编辑', detail()));
+  assert.equal(env.button('再次运行', detail()).disabled, true);
+  assert.equal(env.button('在对话里修订', detail()).disabled, true);
+  assert.equal(env.qa('.dwf-runActions button', detail())[0].disabled, true, 'history rows too');
+  await env.click(env.button('编辑', detail()));
+  assert.ok(env.q('#dwf-meta-form') === null, '编辑 again closes the editor');
+  assert.equal(env.button('再次运行', detail()).disabled, false);
 });

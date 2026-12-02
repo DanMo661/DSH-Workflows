@@ -33,6 +33,12 @@
 //   - `status` also has `interrupted` (a Turn closed by a crash or at a fork boundary);
 //   - the timeline's phase keys are `phase-N` and never equal the node's `value:<n>:<title>`,
 //     so phases are joined by title, and members without a phase share one bucket.
+//
+// CONTRACT §9.4 adds: a Stop for the whole run in the header (POST /stop, shown only while a running
+// subagent has a session), a figure row under the header once the run ended (duration, subagents,
+// phases; a dash for whatever the timeline does not say), and, for a completed or failed run whose
+// saved workflow and record are both found, 再次运行 / 在对话里修订, which open the page's own
+// RunDialog / ReviseDialog and jump to the new Session the way the page's jumpTo does.
       // @@card-section-begin@@
       // ------------------------------------------------------------------
       // Workflow run card (docs/CONTRACT.md §6.1): the conversation timeline's keyed
@@ -50,6 +56,13 @@
       const CARD_POLL_MS = TIMELINE_POLL_MS; // timeline refresh while the run is live
       const CARD_TICK_MS = 1000; // running durations re-read the clock this often
       const CARD_ENDING = new Set(['completed', 'failed', 'cancelled']);
+      // The states that show the figure row under the header (CONTRACT §9.4): the ended ones and a
+      // run the Host lost at a fork boundary. Only a completed or failed run can be run again.
+      const CARD_FIGURE = new Set(['completed', 'failed', 'cancelled', 'interrupted']);
+      const CARD_AGAIN = new Set(['completed', 'failed']);
+      const CARD_JUMP_MS = 250; // lets the "started" note paint before the session opens
+      const CARD_NOTICE_MS = 5000; // notes that need no answer dismiss themselves
+      const CARD_DASH = '\u2014';
       const CARD_EMPTY = {};
       const CARD_STATUS_KEY = {
         running: 'card.status.running',
@@ -123,6 +136,18 @@
           'card.agent.stopFailed': 'Could not stop {name}: {message}',
           'card.agent.stopUnknown': 'the Harness did not accept the request',
           'card.close': 'Close',
+          'card.run.stop': 'Stop',
+          'card.run.stopping': 'Stopping\u2026',
+          'card.run.stopFailed': 'Could not stop the run: {message}',
+          'card.run.stopPartial': 'Some subagents could not be stopped.',
+          'card.figure.agents': 'Subagents',
+          'card.figure.phases': 'Phases',
+          'card.rerun': 'Run again',
+          'card.revise': 'Revise in chat',
+          'card.rerun.started': 'Started',
+          'card.revise.started': 'Handed to the Agent',
+          'card.jump.unavailable': 'Started. Session: {id}',
+          'card.jump.failed': 'Could not open the session: {message}',
         },
         zh: {
           'card.run.label': '工作流运行：{name}',
@@ -178,6 +203,18 @@
           'card.agent.stopFailed': '停止 {name} 失败：{message}',
           'card.agent.stopUnknown': 'DSH 没有接受这次请求',
           'card.close': '关闭',
+          'card.run.stop': '停止',
+          'card.run.stopping': '停止中\u2026',
+          'card.run.stopFailed': '停止失败：{message}',
+          'card.run.stopPartial': '部分子智能体未能停止',
+          'card.figure.agents': '子智能体',
+          'card.figure.phases': '阶段',
+          'card.rerun': '再次运行',
+          'card.revise': '在对话里修订',
+          'card.rerun.started': '已启动',
+          'card.revise.started': '已交给 Agent',
+          'card.jump.unavailable': '已启动，会话 ID：{id}',
+          'card.jump.failed': '打不开会话：{message}',
         },
       };
 
@@ -293,6 +330,15 @@
 .dwf-rc-log-time{margin-right:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .dwf-rc-source-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;color:var(--dsw-alias-label-secondary)}
 .dwf-rc-source{max-height:240px;margin:6px 0 0;padding:8px 10px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;white-space:pre;overflow:auto}
+ .dwf-rc-runstop{display:inline-flex;flex:none;align-items:center;gap:4px;height:24px;margin:0;padding:0 8px 0 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:transparent;color:var(--dsw-alias-state-error-primary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+ @media (hover:hover){.dwf-rc-runstop:hover{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color)}}
+ .dwf-rc-runstop[aria-busy=true]{opacity:.55;cursor:progress}
+ .dwf-rc-figure{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:8px}
+ .dwf-rc-fig{display:inline-flex;flex:none;flex-direction:column;min-width:0}
+ .dwf-rc-fig-value{color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:18px;line-height:22px;font-variant-numeric:tabular-nums}
+ .dwf-rc-fig-label{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:14px}
+ .dwf-rc-acts{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+ .dwf-rc-alert[data-tone=warn]{background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-state-warn-primary)}
 @keyframes dwf-rc-spin{to{transform:rotate(360deg)}}
 @keyframes dwf-rc-pulse{0%{opacity:.55;transform:scale(.5)}70%,100%{opacity:0;transform:scale(1)}}
 @keyframes dwf-rc-flow{to{background-position:12px 0}}
@@ -478,6 +524,42 @@
         return hours ? hours + ':' + pad(minutes) + ':' + pad(total % 60) : minutes + ':' + pad(total % 60);
       }
 
+      // The duration of a finished run, ZCode's figure style: seconds under a minute, minutes and
+      // seconds under an hour, hours and minutes from there ("4m 12s").
+      function cardSpan(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return '';
+        const total = Math.round(ms / 1000);
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const seconds = total % 60;
+        if (hours) return hours + 'h ' + minutes + 'm';
+        if (minutes) return minutes + 'm ' + seconds + 's';
+        return seconds + 's';
+      }
+
+      // The figure row of an ended run (CONTRACT §9.4): duration, distinct subagents, phases. Every
+      // number comes from the timeline-backed run; a field that is not known is the dash, never a
+      // made-up zero. Without a timeline the row is all dashes: the node alone cannot say how many
+      // phases the script declared or when the run ended.
+      function cardFigures(run, hasTimeline) {
+        const start = Date.parse(run.startedAt || '');
+        const end = Date.parse(run.endedAt || '');
+        const duration = hasTimeline && Number.isFinite(start) && Number.isFinite(end) ? cardSpan(end - start) : '';
+        const known = Boolean(hasTimeline);
+        return {
+          duration: duration || CARD_DASH,
+          agents: known ? String(run.agents) : CARD_DASH,
+          phases: known ? String(run.phases.length) : CARD_DASH,
+        };
+      }
+
+      // This run's record among the saved runs of its name: by the engine's runId, else by the
+      // record's own id (what POST /stop accepts too). null when no record is this run.
+      function cardRecord(items, runId) {
+        if (!runId || !Array.isArray(items)) return null;
+        return items.find((item) => item && typeof item === 'object' && (String(item.runId) === runId || String(item.id) === runId)) || null;
+      }
+
       const cardClocks = new Map();
       function cardClock(iso, lang) {
         const ms = Date.parse(iso);
@@ -502,6 +584,9 @@
         script: (props) => glyph(props, h('path', { d: 'M4.5 2.5h5.5l2.5 2.5v8a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5z' }), h('path', { d: 'M6 8.5h4M6 10.5h4' })),
         // The arrow that stands for "this opens something".
         go: (props) => glyph(props, h('path', { d: 'M5.5 10.5l5-5' }), h('path', { d: 'M6.5 5.5h4v4' })),
+        // Run again: the play mark of the page's Run button.
+        play: (props) => glyph(props, h('path', { d: 'M5.5 3.5v9l7-4.5z', fill: 'currentColor', stroke: 'none' })),
+        pencil: (props) => glyph(props, h('path', { d: 'M9.5 3.5l3 3M3 13l.75-3.25 7-7a1.06 1.06 0 0 1 1.5 0l1 1a1.06 1.06 0 0 1 0 1.5l-7 7z' })),
       };
 
       // The mark of a status, at the caller's colour (running spins).
@@ -692,11 +777,10 @@
             : null);
       }
 
-      // The run's log() lines, with the saved workflow's source when its name still resolves.
-      function ScriptPanel({ run, timeline, cwd, now, t, getLang, onClose }) {
+      // The run's log() lines, with the saved workflow's source when its name still resolves. The
+      // read of the saved workflow is the card's (`source`): the ended-run actions share it.
+      function ScriptPanel({ run, timeline, source, now, t, getLang, onClose }) {
         const name = run.name;
-        const canLoad = Boolean(cwd && name);
-        const source = useResource((signal) => api.get(cwd, name, undefined, signal), { enabled: canLoad, key: canLoad ? cwd + '\n' + name : null });
         const [showSource, setShowSource] = useState(false);
         const lang = getLang();
         const missing = timeline.status === 'error' && !timeline.data;
@@ -856,6 +940,98 @@
         // Opening a child session needs the workspace service; without it the card shows the id only.
         const canOpen = typeof openSession === 'function' && (typeof props.canOpenSession !== 'function' || props.canOpenSession() !== false);
 
+        // ---- stopping the whole run, and running it again (CONTRACT §9.4) ------------------
+        // The saved workflow of the run's name, read for the Session's folder once the card has a
+        // reason to (the Script panel open, or a run that can be run again).
+        const cwd = props.cwd || sessionCwd;
+        const again = CARD_AGAIN.has(run.status);
+        const canLoad = Boolean(cwd && run.name);
+        const needsSource = again || panel === 'script';
+        const source = useResource((signal) => api.get(cwd, run.name, undefined, signal), { enabled: canLoad && needsSource, key: canLoad ? cwd + '\n' + run.name : null });
+        // This run's record, among the last fifty of its name: what 再次运行 prefills from.
+        const records = useResource((signal) => api.runs(run.name, signal), { enabled: canLoad && again, key: canLoad ? 'runs\n' + run.name : null });
+        const record = useMemo(() => {
+          if (!again || records.status !== 'ready' || !records.data) return null;
+          return cardRecord(records.data.items, runId);
+        }, [again, records.status, records.data, runId]);
+        // The two entries need the saved workflow to resolve and a record to be this run.
+        const saved = source.status === 'ready' && source.data && typeof source.data === 'object' && cardText(source.data.name) ? source.data : null;
+        const canAgain = Boolean(again && record && saved);
+        const [dialog, setDialog] = useState(null); // null | 'run' | 'revise'
+        const [dialogTrigger, setDialogTrigger] = useState(null);
+        // A note under the header: a stop the Host could only partly do, a start, or a failure to open.
+        const [runNote, setRunNote] = useState(null); // null | { tone: 'warn' | 'error' | 'ok', text }
+        const [runStopping, setRunStopping] = useState(false);
+        const stopAsked = useRef(false); // a stop the Host accepted: not offered again for this run
+        useEffect(() => {
+          if (!runNote || runNote.tone === 'error') return undefined;
+          const timer = setTimeout(() => setRunNote(null), CARD_NOTICE_MS);
+          return () => clearTimeout(timer);
+        }, [runNote]);
+        // A note belongs to the status it was raised in.
+        const noteStatus = useRef(run.status);
+        useEffect(() => {
+          if (noteStatus.current === run.status) return;
+          noteStatus.current = run.status;
+          setRunNote(null);
+        }, [run.status]);
+        const runStoppable = running && members.some((member) => member.status === 'running' && member.childId);
+        const stopRun = useCallback(async () => {
+          setRunStopping(true);
+          let result = null;
+          let failure = null;
+          try {
+            result = await api.stop(runId);
+          } catch (error) {
+            failure = error;
+          }
+          if (!alive.current) return;
+          setRunStopping(false);
+          if (failure || !result || result.ok !== true) {
+            setRunNote({ tone: 'error', text: t('card.run.stopFailed', { message: failure ? errorText(failure, t) : t('card.agent.stopUnknown') }) });
+            return;
+          }
+          stopAsked.current = true;
+          // Best effort (CONTRACT §9.1): the engine settles the run; the poll shows it. A subagent
+          // the Host could not interrupt is said here.
+          if (Array.isArray(result.failed) && result.failed.length) setRunNote({ tone: 'warn', text: t('card.run.stopPartial') });
+          retry();
+        }, [runId, retry, t]);
+        // After a successful start the Host opened a Session: say so, then go there.
+        const jumpTo = async (sessionId, text) => {
+          setDialog(null);
+          setDialogTrigger(null);
+          setRunNote({ tone: 'ok', text });
+          if (typeof sessionId !== 'string' || sessionId === '') return;
+          await new Promise((resolve) => { setTimeout(resolve, CARD_JUMP_MS); });
+          if (!alive.current) return;
+          let opened = null;
+          try {
+            if (typeof openSession !== 'function') opened = { ok: false, reason: 'unavailable' };
+          else opened = openSession(sessionId);
+          } catch (error) {
+            opened = { ok: false, error };
+          }
+          if (opened && opened.ok) return;
+          const message = opened && opened.error && opened.error.message ? opened.error.message : sessionId;
+          const unavailable = Boolean(opened) && opened.reason === 'unavailable';
+          setRunNote({ tone: 'error', text: t(unavailable ? 'card.jump.unavailable' : 'card.jump.failed', unavailable ? { id: sessionId } : { message }) });
+        };
+        const handleRerunSubmit = async (args) => {
+          const result = await api.run(cardText(record.cwd) || cwd, saved.name, args, saved.shadowed ? 'global' : undefined);
+          if (!alive.current) return;
+          await jumpTo(result ? result.sessionId : undefined, t(result && result.handoff ? 'card.revise.started' : 'card.rerun.started'));
+        };
+        const handleReviseSubmit = async (text) => {
+          const result = await api.create(cwd || cardText(record.cwd), reviseBrief({ name: saved.name, path: saved.path, scope: saved.scope }, text));
+          if (!alive.current) return;
+          await jumpTo(result ? result.sessionId : undefined, t('card.revise.started'));
+        };
+        const openDialog = (kind, trigger) => { setDialogTrigger(trigger); setDialog(kind); };
+        const closeDialog = useCallback(() => { setDialog(null); setDialogTrigger(null); }, []);
+        const returnFocusTo = useCallback(() => dialogTrigger, [dialogTrigger]);
+        const dialogProps = { t, onClose: closeDialog, returnFocusTo };
+
         // ---- what is on display ----------------------------------------------------------
         const all = members;
         const selected = typeof panel === 'number' ? all.find((member) => member.seq === panel) || null : null;
@@ -865,6 +1041,7 @@
           return (member && member.label) || t('card.agent.unnamed');
         };
         const open = Boolean(openState.open);
+        const figure = useMemo(() => cardFigures(run, Boolean(live)), [run, live]);
         // The chips a phase folded away open in place, per phase, for as long as the card is mounted.
         const [unfolded, setUnfolded] = useState(() => new Set());
         const onUnfold = useCallback((key) => setUnfolded((prev) => {
@@ -929,12 +1106,39 @@
             h('span', { className: 'dwf-rc-status' }, cardStatusLabel(run.status, t)),
             h('span', { className: 'dwf-rc-name', title: run.name }, run.name),
             h('span', { className: 'dwf-rc-counts' }, cardCounts(run, t)),
+            // Stop the whole run: only while it runs and a running subagent has a session to
+            // interrupt, and not once the Host accepted a stop.
+            runStoppable && !stopAsked.current
+              ? h('button', {
+                type: 'button', className: 'dwf-rc-runstop', 'aria-busy': runStopping, disabled: runStopping,
+                onClick: stopRun,
+              }, CARD_GLYPH.stop({ width: 10, height: 10 }), runStopping ? t('card.run.stopping') : t('card.run.stop'))
+              : null,
             h('button', { type: 'button', className: 'dwf-rc-script', 'aria-pressed': panel === 'script', onClick: () => pick('script') },
               CARD_GLYPH.script({ width: 12, height: 12 }), t('card.script.label')),
             h('button', {
               type: 'button', className: 'dwf-rc-toggle', 'aria-expanded': open, 'aria-controls': bodyId,
               'aria-label': open ? t('card.collapse') : t('card.expand'), onClick: toggleOpen,
             }, CARD_GLYPH.chevron({ className: 'dwf-rc-chevron' }))),
+          // The figure row of an ended run, with the two entries of a completed or failed one.
+          CARD_FIGURE.has(run.status)
+            ? h('div', { className: 'dwf-rc-figure' },
+              [['card.run.duration', 'duration'], ['card.figure.agents', 'agents'], ['card.figure.phases', 'phases']].map(([key, field]) => h('span', { key: field, className: 'dwf-rc-fig' },
+                h('span', { className: 'dwf-rc-fig-value' }, figure[field]),
+                h('span', { className: 'dwf-rc-fig-label' }, t(key)))),
+              canAgain
+                ? h('span', { className: 'dwf-rc-acts' },
+                  h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', onClick: (event) => { const trigger = event.currentTarget; openDialog('run', trigger); } }, CARD_GLYPH.play({ width: 12, height: 12 }), t('card.rerun')),
+                  h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', onClick: (event) => { const trigger = event.currentTarget; openDialog('revise', trigger); } }, CARD_GLYPH.pencil({ width: 12, height: 12 }), t('card.revise')))
+                : null)
+            : null,
+          runNote
+            ? (runNote.tone === 'ok'
+              ? h('p', { key: 'note', className: 'dwf-rc-note', role: 'status' }, runNote.text)
+              : h('p', { key: 'note', className: 'dwf-rc-alert', role: runNote.tone === 'error' ? 'alert' : 'status', 'data-tone': runNote.tone === 'warn' ? 'warn' : undefined },
+                h('span', { className: 'dwf-rc-alert-text' }, runNote.text),
+                h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => setRunNote(null) }, CARD_GLYPH.close({ width: 12, height: 12 }))))
+            : null,
           h('div', { className: 'dwf-rc-body', id: bodyId },
             run.phases.length
               ? h(PhaseTrack, {
@@ -945,12 +1149,19 @@
             [...stopErrors].map(([seq, message]) => h('p', { key: seq, className: 'dwf-rc-alert', role: 'alert' },
               h('span', { className: 'dwf-rc-alert-text' }, t('card.agent.stopFailed', { name: nameOf(seq), message })),
               h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => dismissStopError(seq) }, CARD_GLYPH.close({ width: 12, height: 12 })))),
-            panel === 'script' ? h(ScriptPanel, { run, timeline, cwd: props.cwd || sessionCwd, now, t, getLang, onClose: closePanel }) : null,
+            panel === 'script' ? h(ScriptPanel, { run, timeline, source, now, t, getLang, onClose: closePanel }) : null,
             selected ? h(AgentPanel, {
               key: selected.seq, member: selected, run, phase: selectedPhase, now, lang, t,
               canOpen, canStop, stopping: stopping.has(selected.seq), openError,
               onOpen: () => openChild(selected), onStop: () => stop(selected), onClose: closePanel,
-            }) : null));
+            }) : null),
+          // The page's dialogs, over the timeline (they portal to the body).
+          dialog === 'run' && canAgain
+            ? h(RunDialog, { ...dialogProps, workflow: saved, preset: record.args && typeof record.args === 'object' ? record.args : null, onSubmit: handleRerunSubmit })
+            : null,
+          dialog === 'revise' && canAgain
+            ? h(ReviseDialog, { ...dialogProps, workflow: saved, onSubmit: handleReviseSubmit })
+            : null);
       }
 
       // A render that throws gives the seat back to the official node instead of an empty row.

@@ -335,3 +335,71 @@ it('deleting a shadowed global workflow names the global copy and sends scope: g
   await env.flush();
   assert.equal(env.row('code-review').querySelector('.dwf-tag').textContent, '项目');
 });
+
+// ---- 在对话里修订 (CONTRACT §9.4) -------------------------------------------------------------
+const reviseArea = () => env.q('#dwf-revise-brief');
+const openRevise = async (name = 'code-review', label = '在对话里修订') => { await openDetail(name); await env.click(env.button(label, env.q('.dwf-detail'))); };
+
+it('the revise dialog is optional to fill in: empty or whitespace sends the first sentence only', async () => {
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await openRevise();
+  const box = dialog();
+  assert.equal(box.getAttribute('role'), 'dialog');
+  assert.equal(box.getAttribute('aria-modal'), 'true');
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), '修订工作流「code-review」');
+  assert.match(env.text(env.q('.dwf-dialogIntro')), /不填也可以，前半句会照发/);
+  assert.equal(env.text(env.q('label[for="dwf-revise-brief"]')), '要改什么？可不填');
+  assert.equal(reviseArea().hasAttribute('aria-invalid'), false, 'no required mark');
+  assert.deepEqual(env.qa('.dwf-dialogFooter button', box).map((button) => button.textContent), ['取消', '开始']);
+  await env.submit(env.q('#dwf-revise-form'));
+  assert.equal(callsTo('create').length, 1, 'an empty supplement is submitted right away');
+  assert.equal(callsTo('create')[0].body.brief, '请修订工作流「code-review」（' + fixtures.listReview.path + '）');
+  assert.equal(await env.waitFor(() => env.openCalls.length === 1), true);
+  assert.deepEqual(env.openCalls, ['s-revise']);
+});
+
+it('whitespace around the supplement is trimmed and newlines inside it are kept', async () => {
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await openRevise();
+  await env.type(reviseArea(), "  先加参数\n再补说明  ");
+  await env.click(env.button('开始', dialog()));
+  assert.equal(callsTo('create')[0].body.brief, '请修订工作流「code-review」（' + fixtures.listReview.path + '）：先加参数\n再补说明');
+});
+
+it('a failed revise keeps the dialog and the typed supplement with the Host message', async () => {
+  env.setRoute('create', () => ({ status: 503, json: { error: { code: 'unavailable', message: 'sessionController is not mounted' } } }));
+  await openRevise();
+  await env.type(reviseArea(), '加一个开关');
+  await env.click(env.button('开始', dialog()));
+  assert.ok(dialog(), 'still open');
+  const alert = env.q('.dwf-dialog .dwf-errorBox');
+  assert.match(env.text(alert), /没能启动新会话/);
+  assert.match(env.text(alert), /sessionController is not mounted/);
+  assert.equal(env.text(alert.querySelector('.dwf-errorBoxCode')), 'unavailable');
+  assert.equal(reviseArea().value, '加一个开关', 'the text stays');
+  assert.equal(env.button('开始', dialog()).disabled, false, 'busy state cleared');
+  assert.equal(env.openCalls.length, 0);
+  env.setRoute('create', () => ({ json: { ok: true, sessionId: 's-revise' } }));
+  await env.click(env.button('开始', dialog()));
+  assert.equal(callsTo('create').length, 2);
+  assert.equal(callsTo('create')[1].body.brief, '请修订工作流「code-review」（' + fixtures.listReview.path + '）：加一个开关');
+});
+
+it('Escape closes the revise dialog, leaves the detail and returns focus to its trigger', async () => {
+  await openRevise();
+  const trigger = env.button('在对话里修订', env.q('.dwf-detail'));
+  await env.press(dialog(), 'Escape');
+  assert.ok(dialog() === null);
+  assert.ok(env.q('.dwf-detail'));
+  assert.ok(env.document.activeElement === trigger);
+  assert.equal(callsTo('create').length, 0);
+});
+
+it('the revise dialog follows the UI language', async () => {
+  env = createEnv({ lang: 'en' });
+  await openRevise('code-review', 'Revise in chat');
+  assert.equal(env.text(env.q('.dwf-dialogTitle')), 'Revise workflow \u201ccode-review\u201d');
+  assert.equal(env.text(env.q('label[for="dwf-revise-brief"]')), 'What should change?optional');
+  assert.deepEqual(env.qa('.dwf-dialogFooter button', dialog()).map((button) => button.textContent), ['Cancel', 'Start']);
+  assert.equal(env.text(env.q('.dwf-briefPreview')), '请修订工作流「code-review」（' + fixtures.listReview.path + '）', 'the brief itself stays in the language the Host asked for');
+});

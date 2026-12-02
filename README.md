@@ -9,7 +9,7 @@
 存成文件的工作流 · 带参数重跑 · 一个页面全管
 
 [![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0-4D6BFE)](package.json)
+[![Version](https://img.shields.io/badge/version-0.4.0-4D6BFE)](package.json)
 
 **简体中文** · [English](README.en.md)
 
@@ -31,10 +31,13 @@
 | 🗺️ | [运行卡片](#运行) | 阶段轨道加子智能体芯片，照 ZCode 的工作流实例 |
 | 🗂️ | [工作流页](#工作流页) | 列表、参数、运行历史、删除，就在自动化任务那一页里 |
 | 📁 | [项目级和全局](#工作流文件) | 项目里的跟着仓库走，常用的放全局 |
+| 🔁 | [导入](#新建工作流) | `/workflow import <路径>`，把 ZCode 的工作流移过来 |
 
 ## 新建工作流
 
 在对话里输入 `/workflow <需求>`。Agent 会把工作流写成一个文件，存进当前项目的 `.dsh/workflows/`，用小样本跑通，再告诉你名字和每个参数的含义。
+
+已经有 ZCode 的工作流（`.dwf.ts` 文件），用 `/workflow import <绝对路径>` 移过来，路径带空格就用双引号括起来。插件读好文件头，Agent 在对话里把它移植成 DSH 的写法，先存成草稿并用小样本跑通，再告诉你改了哪些地方；确认后用 `/workflow save <名字>` 存为正式工作流。
 
 已经存过的，`/workflow <名字> 参数=值` 就能再跑。`/workflow` 不带参数列出全部，`/workflow delete <名字>` 删除。
 
@@ -106,6 +109,7 @@ dsh plugin --profile desktop add github:DanMo661/DSH-Workflows
 - 在 DeepSeek Harness 0.2.2-rc.5（Desktop，Windows）上开发并实测。
 - 脚本在本机执行。只运行你信得过的，项目里别人的工作流文件，不看别跑。
 - 新建需要 Agent 有写文件的权限，仅可查看模式下写不了。
+- 导入 ZCode 工作流不是自动转译：由 Agent 在对话里移植。ZCode 特有的写法（`system` 提示词、`world.run`、`artifact`、`hole` 等）会降级成 DSH 的等价做法，没有对应的会请你重新设计。
 - 运行消耗模型额度：每个子智能体各算各的，跑完还有一轮汇报。
 - 不支持失败后续跑、修订重跑、定时触发，所以卡片上没有「恢复运行」。
 - 「工作流」页签和侧栏改名是在官方页面上做的界面集成。DSH 以后改了页面结构，会自动退回一个独立的侧栏入口，功能不受影响。

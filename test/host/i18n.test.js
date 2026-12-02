@@ -53,40 +53,49 @@ test('messages: the create template follows the language of the request', () => 
   assert.equal(hasChinese('审查代码'), true)
   assert.equal(hasChinese('review code'), false)
   const dir = 'D:\\proj\\.dsh\\workflows'
-  const zh = createWorkflowMessage('帮我审查代码', dir).content[0].text
-  const en = createWorkflowMessage('review the code', dir).content[0].text
-  // The Chinese template is the contract text (3.2), verbatim, with the directory substituted.
+  const drafts = 'D:\\proj\\.dsh\\workflow-drafts'
+  const zh = createWorkflowMessage('帮我审查代码', drafts, dir).content[0].text
+  const en = createWorkflowMessage('review the code', drafts, dir).content[0].text
+  // The Chinese template follows CONTRACT 9.3: a draft in workflow-drafts, a small test run, then the save hint.
   assert.equal(zh, `请帮我新建一个 DSH 工作流，需求如下：
 帮我审查代码
 
 做法：
-1. 把工作流脚本写成文件，放在 ${dir}/<名字>.dwf.js。名字用 kebab-case 的英文。
+1. 把工作流脚本写成草稿文件，放在 ${drafts}/<名字>.dwf.js。名字用 kebab-case 的英文；目录里已有同名草稿就在名字后面加 -2、-3。
    文件格式：第一段是块注释头，首行必须是 \`/* dsh-workflow\`，里面写 YAML：
    description（必填）、whenToUse（可选）、args（可选；每个参数写 type、required、default、description，
    type 只能是 string、number、boolean、json）。
    头后面是纯 JS 脚本正文，只能用全局的 agent、parallel、pipeline、phase、log、args；
    不要写 export const meta；结尾 return 一个可 JSON 化的结果。
    需求里会变的输入做成 args 参数，不要写死。
+   草稿只是草稿：不要直接写进 ${dir}/，也不要自己把它复制过去。
 2. 写完后，把整个文件内容原样作为 workflow 工具的 script 参数运行一次来验证，
    meta 用 { name: <文件名去掉 .dwf.js>, description: <头部的 description> }，args 用示例值。
    跑不通就改文件再跑，直到跑通。会起子智能体的工作流验证时用尽量小的样本。
-3. 最后告诉我：工作流名字、每个参数的含义、怎么再次运行（/workflow <名字> 参数=值）。`)
+3. 最后告诉我：工作流名字、每个参数的含义、草稿文件的路径，并说明：确认没问题后运行 /workflow save <名字> 存为正式工作流。`)
   // The English template mirrors it section by section and carries the same instructions.
   assert.equal(en, `Please create a new DSH workflow for me. The request is:
 review the code
 
 How to do it:
-1. Write the workflow script to a file at ${dir}/<name>.dwf.js. Use a kebab-case English name.
+1. Write the workflow script as a draft file at ${drafts}/<name>.dwf.js. Use a kebab-case English name; if a draft of that name already exists in the directory, add -2, -3 to the name.
    File format: the first part is a block-comment header whose first line must be \`/* dsh-workflow\`; inside it, write YAML:
    description (required), whenToUse (optional), args (optional; each argument declares type, required, default and description,
    and type may only be string, number, boolean or json).
    After the header comes the plain JavaScript body; it may only use the globals agent, parallel, pipeline, phase, log and args;
    do not write export const meta; end with \`return\` of a JSON-serializable result.
    Make every input of the request that varies an args argument instead of hard-coding it.
+   A draft is only a draft: do not write into ${dir}/ directly and do not copy it there yourself.
 2. Once the file is written, run it once to verify: pass the whole file content verbatim as the \`script\` argument of the workflow tool,
    with meta { name: <file name without .dwf.js>, description: <the header's description> } and example values as args.
    If it fails, fix the file and run it again until it passes. When the workflow starts subagents, verify with the smallest sample possible.
-3. Finally tell me: the workflow name, what each argument means, and how to run it again (/workflow <name> arg=value).`)
-  // The request text is inserted as it came; the directory is the only other substitution.
-  assert.ok(createWorkflowMessage('a "quoted" request', dir).content[0].text.includes('\na "quoted" request\n'))
+3. Finally tell me: the workflow name, what each argument means, the path of the draft file, and that I should run /workflow save <name> to store it as a saved workflow once I have checked it.`)
+  // The request text is inserted as it came; the directories are the only other substitutions.
+  assert.ok(createWorkflowMessage('a "quoted" request', drafts, dir).content[0].text.includes('\na "quoted" request\n'))
+  // The drafts directory is named once as the place for the file; the saved workflows only as the place not to write.
+  for (const text of [zh, en]) {
+    assert.equal(text.split(drafts).length, 2)
+    assert.equal(text.split(dir).length, 2)
+    assert.equal(text.includes('workflow save <'), true)
+  }
 })

@@ -9,7 +9,7 @@
 Saved workflow files · rerun with arguments · managed from one page
 
 [![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0-4D6BFE)](package.json)
+[![Version](https://img.shields.io/badge/version-0.4.0-4D6BFE)](package.json)
 
 [简体中文](README.md) · **English**
 
@@ -31,10 +31,13 @@ Saved workflow files · rerun with arguments · managed from one page
 | 🗺️ | [Run card](#run) | A phase track and one chip per subagent, like ZCode's workflow instance |
 | 🗂️ | [Workflows page](#workflows-page) | List, arguments, run history and delete, right inside the Automations page |
 | 📁 | [Project and global](#workflow-files) | Keep project ones with the repo, put the everyday ones in the global folder |
+| 🔁 | [Import](#create-a-workflow) | `/workflow import <path>` brings a ZCode workflow over |
 
 ## Create a workflow
 
 Type `/workflow <what you need>` in a conversation. The Agent writes the workflow as a file under the current project's `.dsh/workflows/`, test-runs it on a small sample, then tells you its name and what each argument means.
+
+Already have a ZCode workflow (a `.dwf.ts` file)? Bring it over with `/workflow import <absolute path>`; double-quote the path if it has spaces. The plugin reads the header, then the Agent ports the workflow to DSH's way in the conversation: it stores a draft, test-runs it on a small sample and tells you what it changed. Once you are happy, `/workflow save <name>` stores it as a saved workflow.
 
 Run a saved one again with `/workflow <name> key=value`. Bare `/workflow` lists them all; `/workflow delete <name>` removes one.
 
@@ -106,6 +109,7 @@ Then **restart DSH** and reload the page.
 - Built and tested on DeepSeek Harness 0.2.2-rc.5 (Desktop, Windows).
 - Scripts run on your machine. Run only workflows you trust, and read a project's workflow files before running them.
 - Creating a workflow needs the Agent to have write access; in read-only mode it cannot write the file.
+- Importing a ZCode workflow is not an automatic translation: the Agent ports it in the conversation. ZCode-only constructs (`system` prompts, `world.run`, `artifact`, `hole`, …) are degraded to the DSH equivalent, and the ones with no counterpart are sent back to you for a redesign.
 - Runs consume model quota: every subagent is billed on its own, plus one reporting turn at the end.
 - No resume after failure, no amend-and-rerun, no scheduling, so the card has no "resume" button.
 - The Workflows tab and the sidebar label are integrated into the official page by the UI. If a future DSH release changes that page, the plugin falls back to its own sidebar entry and everything keeps working.

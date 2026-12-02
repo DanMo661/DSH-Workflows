@@ -13,9 +13,12 @@
 | `lib/args.js` | 参数转换与校验：命令行的 `key=value` 字符串、路由的 JSON 对象，两条入口共用一套规则 |
 | `lib/grammar.js` | `/workflow` 的命令语法（分词、`list / run / delete / save [--force]`、裸名字、其余为新建） |
 | `lib/names.js` | 名字规则 `[a-z0-9][a-z0-9-]{0,63}` 加 Windows 保留设备名 |
-| `lib/store.js` | 两个目录、项目根定位、list / get / save / delete / promote、路径安全（`..`、符号链接、大小写）、原子写 |
-| `lib/runs.js` | 运行记录：`runs.json` 读写、上限 200、状态映射、按 `owner.pid` 的重载修正、写失败重试、坏文件留底 |
-| `lib/timeline.js` | 运行时间线：把六个引擎事件按 `runId` 归并，先缓冲、启动成功后认领，内存里最多 50 次 |
+| `lib/store.js` | 两个目录、项目根定位、list / get / save / delete / promote、路径安全（`..`、符号链接、大小写）、原子写；草稿目录 `.dsh/workflow-drafts`（`draftsDirFor` / `ensureDraftsDir`，§9.3） |
+| `lib/runs.js` | 运行记录：`runs.json` 读写、上限 200（淘汰的记录交给 `onEvict` 回调）、状态映射、按 `owner.pid` 的重载修正、写失败重试、坏文件留底 |
+| `lib/timeline.js` | 运行时间线：把六个引擎事件按 `runId` 归并，先缓冲、启动成功后认领，内存里最多 50 次；每次变化通过 `onChange` 报给落盘方，内存没有时经 `storage.read` 读盘 |
+| `lib/timeline-store.js` | 时间线落盘（§9.2）：`<DSH_HOME>/dsh-workflows/timelines/<runId>.json`，防抖 500ms、原子写、end 事件立即写、`flush()` 尽力写、`read` / `remove` |
+| `lib/metaeditor.js` | `POST /update-meta`（§9.1）：只重写头部块，`*/` 之后逐字节不动；写前写后各 parse 一次，写坏恢复原内容 |
+| `lib/stop.js` | `POST /stop`（§9.1 + lead 修正）：`jobs.kill` 优先，回落到按时间线 childId 逐个 interrupt |
 | `lib/runner.js` | 调 `ctx.tools.execute`（后台、不传 `log`）启动运行、写记录、认领时间线、对 `workflow/end` 结算；审批失败时改为交给 Agent |
 | `lib/savelog.js` | 从会话日志找最近一次成功的 `workflow` 工具调用（`save <名字>`） |
 | `lib/sessions.js` | 用 `sessionController.create({ cwd })` 建会话、加入工作区、命名；会话 cwd 的取法 |
@@ -23,13 +26,13 @@
 | `lib/locale.js` | Host 侧语言判定 |
 | `lib/i18n.js` | 给用户看的全部文字，中英两套 |
 | `lib/errors.js` | `DwfError(code, message)` 与错误码到 HTTP 状态的映射 |
-| `lib/routes.js` | `/api/dsh-workflows` 九条路由（`run` 先编译脚本再建会话；`timeline` 读内存里的时间线） |
-| `lib/command.js` | `/workflow` handler（任何异常都转成 error 卡片；`save` 的覆盖保护） |
+| `lib/routes.js` | `/api/dsh-workflows` 十一条路由（`run` 先编译脚本再建会话；`timeline` 先读内存再读盘；`update-meta`、`stop`） |
+| `lib/command.js` | `/workflow` handler（任何异常都转成 error 卡片；`save` 的覆盖保护；`create` 先建草稿目录） |
 
-测试：`test/host/{args,grammar,header,i18n,plugin,runs,savelog,store,services,timeline}.test.js`，106 条，全部只依赖 `node:test`、`node:assert` 和临时目录（用完即删），不起任何 DSH 进程。
+测试：`test/host/{args,grammar,header,i18n,plugin,runs,savelog,store,services,timeline,timeline-store,metaeditor,stop}.test.js`，127 条，全部只依赖 `node:test`、`node:assert` 和临时目录（用完即删），不起任何 DSH 进程。
 跑法有两种：全套 `node test/run.cjs`（lead 已改成串行、每进程堆上限 1 GiB，会连界面侧的一起跑）；只跑本侧的是
-`node --test --test-concurrency=1 --max-old-space-size=1024 --test-timeout=60000 test/host/args.test.js … `（十个文件逐个列出）。
-2026-12-02 01:17 本机结果：`test/host` 106 / 106 通过，独立跑退出码 0，没有跳过的。`test/client` 是界面侧的测试，不在本侧范围；本记录没有用全套的结果下结论。
+`node --test --test-concurrency=1 --max-old-space-size=1024 --test-timeout=60000 test/host/*.test.js`。
+2026-12-02 13:30 本机结果：`test/host` 127 / 127 通过（v0.3.0 时是 106 条），退出码 0，没有跳过的。同一次全套 `test/run.cjs`：共 276 条，界面侧有 6 条不过，失败内容都是 `client.js` 正在进行的 §9.4 改动（「再次运行」「在对话里修订」、`dwf-meta-form` 等新类名还没有样式规则），与本侧文件无关。
 
 ## 2. 第 8 节七条的验证结论
 
@@ -188,6 +191,8 @@
 11. 卸载或升级 bundle 会不会清理 `$DSH_HOME/dsh-workflows/`。
 12. 真实"自动审查"模式下的审批交接：审查模型判定为 `ask` 之后的那条路在隔离环境里走不到（没有凭据），只用替换过的工具结果验过交接本身；Agent 收到交接消息后是否照做、审批弹出后的流程，都没验。
 13. 有子智能体的运行的时间线：阶段归并、`childId`、并行子智能体的顺序，只有单元测试；真机上 `childId` 能否用来跳转子会话没验。
+14. v0.4 的全部新逻辑（`update-meta`、`stop` 的两级、时间线落盘、草稿目录）都只有单元测试，没有在隔离实例里实跑：`ctx.get('jobs')` / `ctx.get('remote')` 在 Desktop 和 web 组合里到底拿不拿得到、`interruptByParent` 这个名字存不存在、`jobs.kill` 之后 `workflow/end` 是不是 `cancelled`，都要真机确认。
+15. 时间线文件的退出 flush 只在 `ctx.effect` 的 disposer 里做了；Desktop 真正退出进程时这个 disposer 会不会被调用没验（`runs.json` 同一个问题，第 9 条）。
 
 ## 7. 过程记录
 
@@ -201,3 +206,44 @@
 **2026-12-02 00:38–00:55 评审修改**：按独立评审的十条改完（符号链接的 `promote`、数字正则与头部上限、按 `owner.pid` 的重载修正、`runs.json` 写失败重试、`run` 先编译再建会话、`cwd` 必须已存在、handler 兜底、`save` 的覆盖保护和引号、与约定对齐的几处、`writeAtomic` 清临时文件和坏文件留底）。其中 `promote` 的符号链接和 `run` 的编译检查在隔离实例里实跑过一次（12-02 00:52，pid 20104），其余是单元测试。顺手清掉了 `%TEMP%` 里 564 个 `dwf-*` 测试 fixture 目录（只清本侧的六个前缀），之后测试都用 `t.after` 自己删。
 
 **2026-12-02 01:06–01:18 时间线与审批退路**：插件这时已经以 `link:` 装进用户的 Desktop。核对过 `dsh-hmr` 的模块监听根是空数组（`root: []`），仓库里改文件不会热重载到运行中的 Desktop，要重启才生效，所以开发期间照常改。新增 `lib/timeline.js`、`GET /timeline`、审批失败时交接给 Agent；隔离实例验了一次（12-02 01:16，pid 16228）。lead 已解除"一次一个实例 / 内存不足不起"的限制，但启动脚本里的两道保险留着，无害。
+
+**2026-12-02 13:00–13:20 v0.4 Host 半边**：§9.1–9.3 全部实现，只有单元测试，没有起隔离实例（见第 6 节第 14 条）。lead 中途把 `stop` 改成 `jobs.kill` 优先的两级策略，已照做并记在第 8 节。
+
+## 8. v0.4 增补（§9.1–9.3）的实现决定
+
+**`POST /update-meta`（`lib/metaeditor.js`）**
+- 校验顺序：`meta` 不是对象 → `bad_request`；`description` 缺失 / 空白 → `bad_request`；顶层出现 `description` / `whenToUse` / `args` 之外的键 → `bad_request`；`args` 里参数名不合法、`type` 不是四种之一、`required` 不是布尔、`description` 不是字符串 → `bad_request`（文案复用 `header.*`）。这些都发生在读文件之前，坏请求不碰磁盘。之后才 `store.get`（找不到 `not_found`，解析失败 `invalid_workflow`，`scope` 规则同 `get`）。
+- **`args` 省略时保留文件里原有的参数表，`args: {}` 才是清空。** 约定没写死；界面的表单总是整表提交，这样写对漏传的调用方更安全。界面侧若要清空请显式传 `{}`。
+- `default` 与 `type` 不符：丢弃并进 `warnings`（复用 `header.js` 的 `fitDefault`，现在导出）；参数里不认识的字段：忽略并进 `warnings`。请求阶段的 warning 文件里不会再有，所以和写后重新 parse 的 `warnings` 合并去重后返回。不能 JSON 化的 `default`（函数、循环引用）同样丢弃并 warning。
+- 重写方式：`原文件头注释之前的空白 + renderHeader(meta) + 原文件从 */ 之后到结尾的原文`。**没有用 `composeWorkflowFile`**：它会吃掉正文开头的空行并补结尾换行，那样就不是逐字节了。CRLF、末尾没有换行、`*/` 后紧贴注释，都原样保留。
+- 写前 parse 一遍（不过 → `internal`，不写盘），`store.save` 原子写后再读回 parse；读回来是坏的就把原文 `store.save` 回去，再抛 `internal`（恢复也失败时消息里带路径）。
+- 新 i18n 键：`err.metaRequired`、`err.metaDescription`、`err.metaUnknownKey`、`err.metaBroken`、`err.metaRestoreFailed`。
+
+**`POST /stop`（`lib/stop.js`）—— 偏离 §9.1：实际是两级，`jobs.kill` 优先**
+- lead 2026-12-02 的修正（依据 `dsh-jobs/src/index.ts:164`：`kill(id, caller?, reason?)` → `'requested' | 'already-finished'`，同步；对未知或别人的 job 抛错）。
+  1. 记录里有 `jobId` 且 `ctx.get('jobs')?.kill` 是函数 → `jobs.kill(jobId, record.sessionId, 'Stopped by the user from the workflow card')`，响应 `{ ok, runId, mode: 'job', kill: <返回值>, interrupted: [], failed: [] }`。这是 DSH 官方的后台任务取消，引擎随后自己结算，`workflow/end` 照常到。这条路不需要 `remote`。
+  2. `jobs` 不在、记录没有 `jobId`、或 `kill` 抛错 → 走 §9.1 原文：时间线里 `status === 'running'` 的 `childId`（阶段内 + 顶层，去重），逐个 `remote.subagents.interruptByUser(childId)`，抛错回落 `interruptByParent(childId, sessionId, 'continuable')`，每个只试一次；两种都失败进 `failed: [{ childId, reason }]`（reason 是两条原因）。一个都没有 → `note: '没有在飞的子智能体可停'`。`kill` 抛错后回落时 `note` 写 kill 失败的原因（没有 childId 可停时以「没有在飞」为准）。`mode: 'agents'`。
+- 查记录：`runs.list({ limit: 200 })` 里先按 `runId` 再按 `id`，只要匹配到已结束的就 `not_running`（409，文案带工作流名字）；两处都没有 → `not_found`（`err.stopNotFound`）。响应里的 `runId` 一律是引擎的 runId（用记录 `id` 查时换算）。
+- 服务检查用 `ctx.get()`，`remote` / `remote.subagents` / `jobs` **都没有进 `index.js` 的 inject 数组**（仍是 `['commands', 'tools']`）。`remote.subagents` 不是对象 → `unavailable` 503；时间线内存和磁盘都没有 → `not_found`（`err.timelineMissing`）。
+- 插件不改记录状态，等 `workflow/end`。
+- 没在源码里找到 `interruptByParent` 这个 Remote 名（`.tools/dsh-src` 的 `dsh-subagent` 里只有 `interruptByUser` 和 manager 的 `interrupt(target, authority)`）；按约定原样调用、`typeof` 不查，调用失败自然进回落/`failed`。真机上这条路没验（见第 6 节第 14 条）。
+- `kill` 的 `caller` 传的是记录的 `sessionId`：`dsh-jobs` 对 caller 做 owner 校验，后台 job 的 owner 就是那个会话。
+- 新 i18n 键：`err.stopNotFound`、`err.notRunning`、`err.stopUnavailable`、`stop.nothing`、`stop.jobKillFailed`。新错误码 `not_running` → 409。
+
+**时间线落盘（`lib/timeline-store.js`）**
+- 接线：`createTimelineStore({ storage: persister, onChange })`，`index.js` 里 `onChange` 在 `final`（`workflow/end`，或认领时已是结束态）时 `persister.writeNow`，否则 `persister.schedule`（防抖 500ms，同一 run 只留最新快照；`writeNow` 会取消该 run 的待写）。只有认领过的（插件启动的）运行才落盘，模型自发的仍然 60 秒后丢。
+- 文件名 `<runId>.json`，内容就是 `Timeline` 原形。**`runId` 来自查询串，先过 `^[A-Za-z0-9_-]{1,200}$`**，不过的没有文件（`fileFor` 返回 `undefined`），所以 `../x`、`a/b` 之类的 id 既写不出也读不到，路由返回 `not_found`。
+- `read` 对不是 JSON、不是对象、没有 `runId`、`log` 不是数组的文件一律当没有。
+- 落盘失败只 `warn`（每次尝试一条，防抖限制了频率），临时文件由 `writeAtomic` 清掉；`flush()` 把所有待写的同步写一遍，`index.js` 的 effect disposer（就是 `runs.flush` 那个钩子，标签改成 `flush run records and timelines`）里在 `runs.flush()` 之后调用。进程被强杀时最后一次防抖内的快照会丢，这是"尽力"的边界。
+- 清理：`RunStore` 加了 `onEvict(records)` 选项，`start()` 淘汰时把被丢的记录交给它（在 `persist()` 之后，抛错只 warn）。`index.js` 把它接到 `persister.remove(record.runId)`；`runs.js` 不 import timeline。
+- `GET /timeline`：`timeline.get() ?? timeline.read()`。读盘的那份可能是崩溃前留下的 `running` 快照，插件不修正（卡片的状态灯跟引擎节点走，不用这个）。
+- `err.timelineMissing` 的文案改了：不再说"插件重启之后就没了"。
+
+**草稿两段式（§9.3）**
+- `store.draftsDirFor(cwd)` = `<项目根>/.dsh/workflow-drafts`；`store.ensureDraftsDir(cwd)` 建目录（失败 → `internal` 写入失败）并在 `.gitignore` 不存在时写 `*\n`。什么都不删草稿。
+- `createWorkflowMessage(brief, draftsDir, savedDir)` 多了一个参数：模板里草稿目录是落点，正式目录只作为"不要写进去"的地方被提到一次。`command.js` 的 create 分支和 `POST /create` 都先 `ensureDraftsDir` 再发消息；**建目录失败只 warn、照常交给 Agent**（Agent 自己也能建），所以这条失败不会有 error 卡片。
+- `ok.handedOff` 的文案改成「已交给 Agent：它会先写成草稿并试跑，你确认后再用 /workflow save <名字> 存为正式工作流」。`save` 的行为没动。
+
+**踩到的坑**
+- `lib/*.js` 顶部 JSDoc 里写 `*/` 字面量会提前结束注释，整个模块 SyntaxError（`metaeditor.js` 第一版就这样）；提到这个符号时写 "star-slash"。
+- 不要用 PowerShell 的双引号字符串做文本替换改源码：`$/`、`$'` 会被当成变量展开（这轮把 `messages.js` 里所有 `/` 替换掉过一次，当场恢复并 `git diff` 核对）。改源码只用编辑工具。

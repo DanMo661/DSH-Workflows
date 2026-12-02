@@ -127,7 +127,7 @@ it('every class the code uses has a rule, and every rule is used', () => {
   for (const kind of ['project', 'global', 'invalid']) composed.add('dwf-tag--' + kind);
   for (const status of ['running', 'completed', 'failed', 'cancelled', 'unknown']) composed.add('dwf-status--' + status);
   // Element ids and runtime prefixes are not classes.
-  const NOT_CLASSES = new Set(['dwf-arg-', 'dwf-run-form', 'dwf-create-form', 'dwf-create-brief', 'dwf-create-error', 'dwf-dialog-title-', 'dwf-tab-', 'dwf-tab-workflows', 'dwf-integrated-body']);
+  const NOT_CLASSES = new Set(['dwf-arg-', 'dwf-run-form', 'dwf-create-form', 'dwf-create-brief', 'dwf-create-error', 'dwf-dialog-title-', 'dwf-tab-', 'dwf-tab-workflows', 'dwf-integrated-body', 'dwf-meta-form', 'dwf-revise-form', 'dwf-revise-brief', 'dwf-meta-description', 'dwf-meta-when', 'dwf-meta-description-error']);
   const undefinedClasses = [...mentioned].filter((name) => !name.endsWith('-') && !defined.has(name) && !composed.has(name) && !NOT_CLASSES.has(name));
   assert.deepEqual(undefinedClasses, [], 'classes used in JS without a CSS rule');
   const referenced = new Set([...mentioned, ...composed].filter((name) => defined.has(name)));
@@ -154,7 +154,7 @@ it('switching the UI language re-renders the page in English, including the open
   assert.ok(env.button('New'));
   const pane = env.q('.dwf-detail');
   assert.equal(pane.getAttribute('aria-label'), 'Workflow details');
-  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['Run', 'Promote to global', 'Delete']);
+  assert.deepEqual(env.qa('.dwf-actions button', pane).map((button) => button.textContent), ['Run', 'Run again', 'Revise in chat', 'Promote to global', 'Edit', 'Delete']);
   assert.deepEqual(env.qa('.dwf-table th', pane.querySelector('table')).map((cell) => cell.textContent), ['Name', 'Type', 'Required', 'Default', 'Description']);
   assert.deepEqual(env.qa('tbody tr', pane.querySelector('table')).map((tr) => Array.from(tr.children).map((cell) => cell.textContent).join('|')), [
     'focus|string|Yes|—|What to look at',
@@ -170,7 +170,7 @@ it('switching the UI language re-renders the page in English, including the open
 
   env.setLang('zh');
   assert.equal(env.text(env.q('h1')), '工作流');
-  assert.deepEqual(env.qa('.dwf-actions button', env.q('.dwf-detail')).map((button) => button.textContent), ['运行', '提升为全局', '删除']);
+  assert.deepEqual(env.qa('.dwf-actions button', env.q('.dwf-detail')).map((button) => button.textContent), ['运行', '再次运行', '在对话里修订', '提升为全局', '编辑', '删除']);
 });
 
 it('dialog copy follows the language too, and dates format with the UI locale', async () => {

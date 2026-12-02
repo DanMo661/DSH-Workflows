@@ -72,7 +72,7 @@ function harness(t, { toolResult } = {}) {
     const response = await wrapHandler(createHandlers(deps)[name], lang)(request)
     return { status: response.status, body: await response.json() }
   }
-  const names = { health: 'health', list: 'list', get: 'get', runs: 'runs', timeline: 'timeline', run: 'run', create: 'create', delete: 'remove', promote: 'promote' }
+  const names = { health: 'health', list: 'list', get: 'get', runs: 'runs', timeline: 'timeline', run: 'run', create: 'create', delete: 'remove', promote: 'promote', 'update-meta': 'updateMeta', stop: 'stop' }
   const route = (name, options) => call(names[name], ['health', 'list', 'get', 'runs', 'timeline'].includes(name) ? 'GET' : 'POST', '/' + name, options)
   const command = (rawInput, overrides = {}) => handler({ agent, rawInput, signal: new AbortController().signal, ...overrides })
   /** A session controller that hands out `agent` for every new session. */
@@ -93,9 +93,9 @@ test('plugin: /workflow list renders project first with descriptions and usage',
   assert.equal(result.text, [
     '已保存的工作流：',
     '- audit — reviews the code  [项目]',
-    '- broken — 解析失败：文件必须以块注释 /* dsh-workflow 开头  [项目]',
+    '- broken — 解析失败：文件必须以块注释 /* dsh-workflow 或 /* zcode-workflow 开头  [项目]',
     '- audit — global audit  [全局，被项目级同名遮蔽]',
-    '用法：/workflow <名字> [参数=值 …] 运行 · /workflow list 列表 · /workflow delete <名字> 删除 · /workflow save <名字> [--force] 保存最近一次成功的运行 · /workflow <需求> 新建',
+    '用法：/workflow <名字> [参数=值 …] 运行 · /workflow list 列表 · /workflow delete <名字> 删除 · /workflow save <名字> [--force] 保存最近一次成功的运行 · /workflow import <绝对路径> 从 ZCode 工作流移植 · /workflow <需求> 新建',
   ].join('\n'))
   assert.equal(renderList({ items: [] }, bindT('en')), 'No workflows yet. Create one with /workflow <request>.')
 })
@@ -279,10 +279,14 @@ test('plugin: a value with line breaks in the saved header is quoted, and a brok
 test('plugin: anything else is a create request handed to the Agent', async (t) => {
   const h = harness(t)
   const result = await h.command('帮我审查 src 目录')
-  assert.deepEqual(result, { kind: 'success', text: '已交给 Agent，跑通后会保存为工作流' })
+  assert.deepEqual(result, { kind: 'success', text: zh('ok.handedOff') })
   assert.equal(h.followups.length, 1)
   assert.equal(h.followups[0].role, 'user')
-  assert.ok(h.followups[0].content[0].text.includes(path.join(h.project, '.dsh', 'workflows') + '/<名字>.dwf.js'))
+  // The file is a draft in `.dsh/workflow-drafts`, which is created (with its .gitignore) on first use.
+  const text = h.followups[0].content[0].text
+  assert.ok(text.includes(path.join(h.project, '.dsh', 'workflow-drafts') + '/<名字>.dwf.js'))
+  assert.equal(fs.readFileSync(path.join(h.project, '.dsh', 'workflow-drafts', '.gitignore'), 'utf8'), '*\n')
+  assert.equal(fs.existsSync(path.join(h.project, '.dsh', 'workflows')), false)
   assert.equal(h.executed.length, 0)
 })
 
@@ -690,6 +694,7 @@ test('plugin: routes register on the connection service, or are skipped without 
   assert.deepEqual(registered.map((route) => `${route.methods.join(',')} ${route.path}`), [
     'GET /api/dsh-workflows/health', 'GET /api/dsh-workflows/list', 'GET /api/dsh-workflows/get', 'GET /api/dsh-workflows/runs',
     'GET /api/dsh-workflows/timeline', 'POST /api/dsh-workflows/run', 'POST /api/dsh-workflows/create', 'POST /api/dsh-workflows/delete', 'POST /api/dsh-workflows/promote',
+    'POST /api/dsh-workflows/update-meta', 'POST /api/dsh-workflows/stop',
   ])
   assert.ok(registered.every((route) => route.requestBody === 'buffered' && typeof route.fetch === 'function'))
   assert.equal(registerRoutes({ get: () => undefined }, {}), undefined)

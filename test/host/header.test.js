@@ -57,7 +57,8 @@ test('header: missing description fails', () => {
 test('header: the block comment must be the first thing in the file and carry the marker', () => {
   assert.equal(parseHeader('const a = 1\n', zh).error, zh('header.notWorkflow'))
   assert.equal(parseHeader('/* dsh-workflowx\ndescription: a\n*/\n', zh).error, zh('header.notWorkflow'))
-  assert.equal(parseHeader('/* zcode-workflow\ndescription: a\n*/\n', zh).error, zh('header.notWorkflow'))
+  assert.equal(parseHeader('/* zcode-workflowx\ndescription: a\n*/\n', zh).error, zh('header.notWorkflow'))
+  assert.equal(parseHeader('/* zcode-workflow\ndescription: a\n*/\n', zh).ok, true)
   assert.equal(parseHeader('// leading comment\n/* dsh-workflow\ndescription: a\n*/\n', zh).ok, false)
   assert.equal(parseHeader('/* dsh-workflow\ndescription: a\n', zh).error, zh('header.unterminated'))
   // Leading blank lines are fine; CRLF line endings are fine; the marker without a space is fine.

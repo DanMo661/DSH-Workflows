@@ -194,6 +194,18 @@
       'card.agent.stopFailed': 'Could not stop {name}: {message}',
       'card.agent.stopUnknown': 'the Harness did not accept the request',
       'card.close': 'Close',
+      'card.run.stop': 'Stop',
+      'card.run.stopping': 'Stopping\u2026',
+      'card.run.stopFailed': 'Could not stop the run: {message}',
+      'card.run.stopPartial': 'Some subagents could not be stopped.',
+      'card.figure.agents': 'Subagents',
+      'card.figure.phases': 'Phases',
+      'card.rerun': 'Run again',
+      'card.revise': 'Revise in chat',
+      'card.rerun.started': 'Started',
+      'card.revise.started': 'Handed to the Agent',
+      'card.jump.unavailable': 'Started. Session: {id}',
+      'card.jump.failed': 'Could not open the session: {message}',
       'sidebar.title': 'Automations & Workflows',
       'timeline.label': 'Run timeline',
       'timeline.back': 'Back to workflow',
@@ -218,6 +230,34 @@
       'run.handoff': 'The current mode needs approval, so the Agent runs it in that session',
       'integrated.tabs.label': 'Page sections',
       'integrated.tab.workflows': 'Workflows',
+      'action.rerun': 'Run again',
+      'action.revise': 'Revise in chat',
+      'action.editMeta': 'Edit',
+      'action.saveMeta': 'Save metadata',
+      'action.discard': 'Discard changes',
+      'action.saveMeta.done': 'Metadata saved',
+      'meta.saveFailed': 'Could not save the metadata',
+      'meta.unsaved': 'The metadata has unsaved changes.',
+      'meta.descriptionRequired': 'The description cannot be empty',
+      'meta.argNameRequired': 'The argument needs a name',
+      'meta.argNameInvalid': '\u201c{name}\u201d is not a valid argument name: letters, digits, _ and - only, starting with a letter or _',
+      'meta.argNameDuplicate': 'The argument name \u201c{name}\u201d is used twice',
+      'meta.default.number': 'The default of \u201c{name}\u201d must be a number',
+      'meta.default.json': 'The default of \u201c{name}\u201d is not valid JSON',
+      'meta.addRow': 'Add argument',
+      'meta.removeRow': 'Remove argument {name}',
+      'runs.actions': 'Actions',
+      'runs.rerunFor': 'Run again with the arguments of this run',
+      'runs.reviseFor': 'Ask the Agent to revise the workflow',
+      'detail.copyPath': 'Copy path',
+      'detail.pathCopied': 'Path copied',
+      'detail.copyPathFailed': 'Could not copy the path',
+      'revise.title': 'Revise workflow \u201c{name}\u201d',
+      'revise.intro': 'A new Session for the project opens and the Agent rewrites the file below. Add what should change; the first sentence goes either way.',
+      'revise.label': 'What should change?',
+      'revise.optional': 'optional',
+      'revise.placeholder': 'e.g. add an argument that decides whether tests are skipped',
+      'revise.preview': 'Sent to the Agent',
     },
     zh: {
       'panel': '工作流',
@@ -390,6 +430,18 @@
       'card.agent.stopFailed': '停止 {name} 失败：{message}',
       'card.agent.stopUnknown': 'DSH 没有接受这次请求',
       'card.close': '关闭',
+      'card.run.stop': '停止',
+      'card.run.stopping': '停止中\u2026',
+      'card.run.stopFailed': '停止失败：{message}',
+      'card.run.stopPartial': '部分子智能体未能停止',
+      'card.figure.agents': '子智能体',
+      'card.figure.phases': '阶段',
+      'card.rerun': '再次运行',
+      'card.revise': '在对话里修订',
+      'card.rerun.started': '已启动',
+      'card.revise.started': '已交给 Agent',
+      'card.jump.unavailable': '已启动，会话 ID：{id}',
+      'card.jump.failed': '打不开会话：{message}',
       'sidebar.title': '自动化与工作流',
       'timeline.label': '运行时间线',
       'timeline.back': '返回工作流详情',
@@ -414,6 +466,34 @@
       'run.handoff': '当前模式需要审批，已交给 Agent 在那个会话里运行',
       'integrated.tabs.label': '页面分区',
       'integrated.tab.workflows': '工作流',
+      'action.rerun': '再次运行',
+      'action.revise': '在对话里修订',
+      'action.editMeta': '编辑',
+      'action.saveMeta': '保存元数据',
+      'action.discard': '放弃更改',
+      'action.saveMeta.done': '元数据已保存',
+      'meta.saveFailed': '保存元数据失败',
+      'meta.unsaved': '元数据有尚未保存的更改。',
+      'meta.descriptionRequired': '说明不能为空',
+      'meta.argNameRequired': '参数需要一个名字',
+      'meta.argNameInvalid': '「{name}」不是合法的参数名：只能用字母、数字、_ 和 -，并以字母或 _ 开头',
+      'meta.argNameDuplicate': '参数名「{name}」重复了',
+      'meta.default.number': '「{name}」的默认值必须是数字',
+      'meta.default.json': '「{name}」的默认值不是合法的 JSON',
+      'meta.addRow': '添加参数',
+      'meta.removeRow': '删除参数 {name}',
+      'runs.actions': '操作',
+      'runs.rerunFor': '用这次运行的参数再次运行',
+      'runs.reviseFor': '让 Agent 修订这个工作流',
+      'detail.copyPath': '复制路径',
+      'detail.pathCopied': '已复制路径',
+      'detail.copyPathFailed': '复制路径失败',
+      'revise.title': '修订工作流「{name}」',
+      'revise.intro': '会在项目的新会话里打开，由 Agent 改写下面的文件。补充想改什么；不填也可以，前半句会照发。',
+      'revise.label': '要改什么？',
+      'revise.optional': '可不填',
+      'revise.placeholder': '例如：加一个参数决定是否跳过测试',
+      'revise.preview': '发给 Agent 的内容',
     },
   };
 
@@ -591,6 +671,18 @@ select.dwf-input{cursor:pointer}
 .dwf-detailScroll{overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){.dwf-spinner,.dwf-status--running .dwf-dot{animation:none}}
+.dwf-runActions{display:flex;flex-wrap:wrap;gap:2px}
+.dwf-scriptTools{display:flex;flex-shrink:0;align-items:center;gap:2px}
+.dwf-metaForm{margin:0 0 20px}
+.dwf-metaBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
+.dwf-metaBarText{flex:1;min-width:0}
+.dwf-metaForm .dwf-field{margin:0 0 12px}
+.dwf-metaForm .dwf-label{margin:0 0 6px}
+.dwf-argEdit td{padding:4px 4px}
+.dwf-argEdit .dwf-input{padding:3px 8px;border-radius:8px;line-height:20px;font-size:13px}
+.dwf-argEdit textarea.dwf-input{display:block;min-height:0;max-height:120px;width:140px;margin:0;padding:3px 8px;border-radius:8px;line-height:18px;resize:vertical}
+.dwf-argEdit .dwf-code{margin-top:4px}
+.dwf-briefPreview{display:block;margin:0 0 16px;padding:8px 10px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-secondary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}
 /* @@extra-css@@ */
 /* @@card-css-begin@@ */
 .dwf-rc{position:relative;box-sizing:border-box;max-width:100%;margin:6px 0;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:13px;line-height:20px}
@@ -704,6 +796,15 @@ select.dwf-input{cursor:pointer}
 .dwf-rc-log-time{margin-right:8px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .dwf-rc-source-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;color:var(--dsw-alias-label-secondary)}
 .dwf-rc-source{max-height:240px;margin:6px 0 0;padding:8px 10px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;white-space:pre;overflow:auto}
+ .dwf-rc-runstop{display:inline-flex;flex:none;align-items:center;gap:4px;height:24px;margin:0;padding:0 8px 0 7px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:transparent;color:var(--dsw-alias-state-error-primary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+ @media (hover:hover){.dwf-rc-runstop:hover{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color)}}
+ .dwf-rc-runstop[aria-busy=true]{opacity:.55;cursor:progress}
+ .dwf-rc-figure{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:8px}
+ .dwf-rc-fig{display:inline-flex;flex:none;flex-direction:column;min-width:0}
+ .dwf-rc-fig-value{color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:18px;line-height:22px;font-variant-numeric:tabular-nums}
+ .dwf-rc-fig-label{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:14px}
+ .dwf-rc-acts{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+ .dwf-rc-alert[data-tone=warn]{background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-state-warn-primary)}
 @keyframes dwf-rc-spin{to{transform:rotate(360deg)}}
 @keyframes dwf-rc-pulse{0%{opacity:.55;transform:scale(.5)}70%,100%{opacity:0;transform:scale(1)}}
 @keyframes dwf-rc-flow{to{background-position:12px 0}}
@@ -860,6 +961,10 @@ select.dwf-input{cursor:pointer}
         create: (cwd, brief) => call('create', { body: { cwd, brief } }).then(shape),
         remove: (cwd, name, scope) => call('delete', { body: { cwd, name, ...(scope ? { scope } : {}) } }).then(shape),
         promote: (cwd, name) => call('promote', { body: { cwd, name } }).then(shape),
+        // Rewrites the header only (CONTRACT §9.1): `scope` names the exact copy shown.
+        updateMeta: (cwd, name, scope, meta) => call('update-meta', { body: { cwd, name, ...(scope ? { scope } : {}), meta } }).then(shape),
+        // Best-effort stop of a whole run (CONTRACT §9.1): the engine settles it afterwards.
+        stop: (runId) => call('stop', { body: { runId } }).then(shape),
         // The live timeline lives in the Host's memory only: an unknown run answers not_found.
         timeline: (runId, signal) => call('timeline', { query: { runId }, signal }).then(shape),
       };
@@ -1035,6 +1140,7 @@ select.dwf-input{cursor:pointer}
         warn: (props) => glyph(props, h('path', { d: 'M8 2.5l6 10.5H2z' }), h('path', { d: 'M8 6.5v3' }), h('path', { d: 'M8 11.25h.01' })),
         open: () => glyph({}, h('path', { d: 'M6.5 3.5h-3v9h9v-3' }), h('path', { d: 'M9.5 2.5h4v4M13.5 2.5l-6 6' })),
         up: () => glyph({}, h('path', { d: 'M4.5 9.5L8 6l3.5 3.5' })),
+        pencil: () => glyph({}, h('path', { d: 'M9.5 3.5l3 3M3 13l.75-3.25 7-7a1.06 1.06 0 0 1 1.5 0l1 1a1.06 1.06 0 0 1 0 1.5l-7 7z' })),
       };
 
       // ------------------------------------------------------------------
@@ -1233,10 +1339,38 @@ select.dwf-input{cursor:pointer}
           invalid ? h('p', { className: 'dwf-fieldError', id: id + '-error' }, error) : null);
       }
 
-      function RunDialog({ t, workflow, onSubmit, onClose, returnFocusTo }) {
-        const specs = workflow && workflow.args && typeof workflow.args === 'object' ? workflow.args : {};
+      // The value a recorded run carried, as the field text of the declared type; undefined when
+      // the record has nothing usable for that argument (then the default prefills as usual).
+      function presetText(type, value) {
+        if (value === undefined || value === null) return undefined;
+        if (type === 'number') return Number.isFinite(Number(value)) ? String(Number(value)) : undefined;
+        if (type === 'boolean') return value === true ? 'true' : value === false ? 'false' : undefined;
+        if (type === 'json') { try { return JSON.stringify(value); } catch (error) { return undefined; } }
+        return String(value);
+      }
+
+      // The declarations the form is built from: the workflow's own, plus one `string` field for
+      // every name a recorded run carried that the file does not declare (CONTRACT §9.4 再次运行).
+      function presetSpecs(specs, preset) {
+        const extra = {};
+        for (const name of Object.keys(preset && typeof preset === 'object' && !Array.isArray(preset) ? preset : {})) {
+          if (!Object.prototype.hasOwnProperty.call(specs, name)) extra[name] = { type: 'string', required: false };
+        }
+        return { specs: { ...specs, ...extra }, extra: Object.keys(extra) };
+      }
+
+      function RunDialog({ t, workflow, preset, onSubmit, onClose, returnFocusTo }) {
+        const declared = workflow && workflow.args && typeof workflow.args === 'object' ? workflow.args : {};
+        const { specs } = presetSpecs(declared, preset);
         const names = Object.keys(specs);
-        const [values, setValues] = useState(() => initialValues(specs));
+        const [values, setValues] = useState(() => {
+          const values = initialValues(specs);
+          for (const [name, spec] of Object.entries(specs)) {
+            const text = presetText((spec && spec.type) || 'string', preset && typeof preset === 'object' ? preset[name] : undefined);
+            if (text !== undefined) values[name] = text;
+          }
+          return values;
+        });
         const [errors, setErrors] = useState({});
         const [submitting, setSubmitting] = useState(false);
         const [failure, setFailure] = useState(null);
@@ -1343,6 +1477,66 @@ select.dwf-input{cursor:pointer}
         });
       }
 
+      // The brief of 在对话里修订 (CONTRACT §9.4): the fixed first sentence, then whatever the
+      // user adds; a global workflow adds the sentence that keeps it global.
+      const REVISE_GLOBAL = '它是全局工作流，保存时保持 scope: "global"。';
+      function reviseBrief(workflow, supplement) {
+        const head = '请修订工作流「' + workflow.name + '」（' + workflow.path + '）';
+        const extra = String(supplement || '').trim();
+        let brief = extra ? head + '：' + extra : head;
+        if (workflow.scope === 'global') brief += '\n' + REVISE_GLOBAL;
+        return brief;
+      }
+
+      function ReviseDialog({ t, workflow, onSubmit, onClose, returnFocusTo }) {
+        const [text, setText] = useState('');
+        const [submitting, setSubmitting] = useState(false);
+        const [failure, setFailure] = useState(null);
+        const alive = useRef(true);
+        useEffect(() => () => { alive.current = false; }, []);
+        const submit = async (event) => {
+          event.preventDefault();
+          if (submitting) return;
+          setSubmitting(true);
+          setFailure(null);
+          try {
+            await onSubmit(text);
+          } catch (error) {
+            if (alive.current) setFailure(error);
+          } finally {
+            if (alive.current) setSubmitting(false);
+          }
+        };
+        return Dialog({
+          t,
+          title: t('revise.title', { name: workflow.name }),
+          intro: t('revise.intro'),
+          onClose,
+          busy: submitting,
+          initialFocus: 'textarea',
+          returnFocusTo,
+          footer: [
+            h(Button, { key: 'cancel', disabled: submitting, onClick: onClose }, t('action.cancel')),
+            h(Button, { key: 'start', variant: 'primary', busy: submitting, type: 'submit', form: 'dwf-revise-form' }, Glyph.pencil(), t('create.submit')),
+          ],
+          children: h('form', { id: 'dwf-revise-form', noValidate: true, onSubmit: submit },
+            failure ? h(ErrorBox, { key: 'failure', title: t('create.error'), error: failure, t, compact: true }) : null,
+            workflow.path ? h('code', { key: 'path', className: 'dwf-deletePath' }, workflow.path) : null,
+            h('div', { className: 'dwf-field' },
+              h('label', { className: 'dwf-label', htmlFor: 'dwf-revise-brief' }, t('revise.label'), h('span', { className: 'dwf-optional' }, t('revise.optional'))),
+              h('textarea', {
+                id: 'dwf-revise-brief',
+                className: 'dwf-input',
+                value: text,
+                placeholder: t('revise.placeholder'),
+                onChange: (event) => setText(event.target.value),
+              })),
+            h('div', { className: 'dwf-field' },
+              h('span', { className: 'dwf-label' }, t('revise.preview')),
+              h('code', { className: 'dwf-briefPreview' }, reviseBrief(workflow, text)))),
+        });
+      }
+
       function DeleteDialog({ t, workflow, pending, error, onConfirm, onClose, returnFocusTo }) {
         return Dialog({
           t,
@@ -1367,7 +1561,7 @@ select.dwf-input{cursor:pointer}
       // ------------------------------------------------------------------
       // Detail pane pieces
       // ------------------------------------------------------------------
-      function ScriptBlock({ script, t }) {
+      function ScriptBlock({ script, path, t, onCopyPath }) {
         const [copyState, setCopyState] = useState('idle');
         const alive = useRef(true);
         const timer = useRef(null);
@@ -1387,7 +1581,10 @@ select.dwf-input{cursor:pointer}
         return h('div', { className: 'dwf-script' },
           h('div', { className: 'dwf-scriptBar' },
             h('span', null, t('detail.script'), lines ? ' \u00b7 ' + t('detail.script.lines', { count: lines }) : ''),
-            h(Button, { size: 'sm', variant: 'ghost', onClick: copy, 'aria-label': t('detail.copy'), title: t('detail.copy'), icon: copyState === 'done' ? Glyph.check() : Glyph.copy() }, label)),
+            h('span', { className: 'dwf-scriptTools' },
+              h(Button, { size: 'sm', variant: 'ghost', onClick: copy, 'aria-label': t('detail.copy'), title: t('detail.copy'), icon: copyState === 'done' ? Glyph.check() : Glyph.copy() }, label),
+              // The file path is what the Agent needs to rewrite the file: one click copies it.
+              onCopyPath && path ? h(Button, { size: 'sm', variant: 'ghost', onClick: onCopyPath, 'aria-label': t('detail.copyPath'), title: path }, t('detail.copyPath')) : null)),
           h('pre', { tabIndex: 0, 'aria-label': t('detail.script') }, h('code', null, typeof script === 'string' ? script : '')));
       }
 
@@ -1407,6 +1604,177 @@ select.dwf-input{cursor:pointer}
           })));
       }
 
+      // ---- metadata editor (CONTRACT §9.4) ---------------------------------------------
+      // The draft is local to the editor: description, whenToUse and the argument rows as plain
+      // field text. It differs from what the file declares -> the save bar appears; saving posts
+      // `update-meta` with the header only, the script is never touched from here.
+      const ARG_TYPES = ['string', 'number', 'boolean', 'json'];
+      const RESERVED_ARG_NAMES = ['__proto__', 'prototype', 'constructor']; // the Host's rule (lib/header.js)
+      const validArgName = (name) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) && !RESERVED_ARG_NAMES.includes(name);
+
+      // A declared default as the text of its field; an empty text means "no default".
+      function defaultText(type, value) {
+        if (value === undefined) return '';
+        if (value === null) return 'null';
+        if (type === 'json') { try { return JSON.stringify(value); } catch (error) { return ''; } }
+        return typeof value === 'string' ? value : String(value);
+      }
+
+      function draftFrom(item) {
+        const args = item.args && typeof item.args === 'object' ? item.args : {};
+        return {
+          description: typeof item.description === 'string' ? item.description : '',
+          whenToUse: typeof item.whenToUse === 'string' ? item.whenToUse : '',
+          args: Object.keys(args).map((name, index) => {
+            const spec = args[name] && typeof args[name] === 'object' ? args[name] : {};
+            return {
+              id: 'row-' + index,
+              name,
+              type: ARG_TYPES.includes(spec.type) ? spec.type : 'string',
+              required: spec.required === true,
+              default: defaultText(spec.type, spec.default),
+              description: typeof spec.description === 'string' ? spec.description : '',
+            };
+          }),
+        };
+      }
+
+      // Everything that reaches the wire, so two drafts that would save the same header compare equal.
+      function draftFingerprint(draft) {
+        return JSON.stringify([draft.description.trim(), draft.whenToUse.trim(), draft.args.map((row) => [row.name.trim(), row.type, row.required, row.default, row.description.trim()])]);
+      }
+
+      // The `meta` of update-meta plus the field errors that stop it (dictionary keys per field).
+      function buildMeta(draft) {
+        const errors = {};
+        const args = {};
+        const description = draft.description.trim();
+        if (description === '') errors.description = 'meta.descriptionRequired';
+        const seen = new Set();
+        for (const row of draft.args) {
+          const name = row.name.trim();
+          const text = row.default.trim();
+          if (name === '') errors[row.id] = { name: 'meta.argNameRequired' };
+          else if (!validArgName(name)) errors[row.id] = { name: 'meta.argNameInvalid' };
+          else if (seen.has(name)) errors[row.id] = { name: 'meta.argNameDuplicate' };
+          else {
+            seen.add(name);
+            const spec = { type: row.type, required: row.required };
+            if (text !== '') {
+              if (row.type === 'number') {
+                const value = Number(text);
+                if (!Number.isFinite(value)) errors[row.id] = { default: 'meta.default.number' };
+                else spec.default = value;
+              } else if (row.type === 'boolean') {
+                spec.default = text === 'true';
+              } else if (row.type === 'json') {
+                try { spec.default = JSON.parse(text); } catch (error) { errors[row.id] = { default: 'meta.default.json' }; }
+              } else {
+                spec.default = text;
+              }
+            }
+            if (row.description.trim() !== '') spec.description = row.description.trim();
+            args[name] = spec;
+          }
+        }
+        const meta = { description, ...(draft.whenToUse.trim() !== '' ? { whenToUse: draft.whenToUse.trim() } : {}), args };
+        return { meta, errors };
+      }
+
+      // One argument row of the editor. Inputs carry data-meta-field so a test (and a future
+      // screen reader hint) can name them; errors show under their field like the run form.
+      function MetaArgRow({ row, index, error, t, onChange, onRemove, canRemove }) {
+        const set = (field, value) => { onChange(row.id, { ...row, [field]: value }, field); }
+        const common = (field) => ({
+          className: 'dwf-input',
+          value: row[field],
+          'data-meta-field': field,
+          'data-meta-row': String(index),
+          'aria-label': t('args.' + field) + ' ' + String(index + 1),
+          'aria-invalid': error && error[field] ? 'true' : undefined,
+          onChange: (event) => set(field, event.target.value),
+        });
+        let control;
+        if (row.type === 'boolean') {
+          control = h('select', common('default'), h('option', { value: '' }, '\u2014'), h('option', { value: 'true' }, 'true'), h('option', { value: 'false' }, 'false'));
+        } else if (row.type === 'number') {
+          control = h('input', { ...common('default'), type: 'text', inputMode: 'decimal' });
+        } else if (row.type === 'json') {
+          control = h('textarea', { ...common('default'), className: 'dwf-input dwf-input--code', rows: 2, spellCheck: false });
+        } else {
+          control = h('input', { ...common('default'), type: 'text' });
+        }
+        return h('tr', null,
+          h('td', null,
+            h('input', { ...common('name'), type: 'text', required: true, 'aria-required': 'true' }),
+            error && error.name ? h('p', { className: 'dwf-fieldError', role: 'alert' }, t(error.name, { name: row.name.trim() })) : null),
+          h('td', null, h('select', common('type'), ARG_TYPES.map((type) => h('option', { key: type, value: type }, type)))),
+          h('td', null, h('input', { type: 'checkbox', checked: row.required, 'data-meta-field': 'required', 'data-meta-row': String(index), 'aria-label': t('args.required') + ' ' + String(index + 1), onChange: (event) => set('required', event.target.checked) })),
+          h('td', null, control, error && error.default ? h('p', { className: 'dwf-fieldError', role: 'alert' }, t(error.default, { name: row.name.trim() })) : null),
+          h('td', null, h('input', { ...common('description'), type: 'text' })),
+          h('td', null, canRemove ? h('button', { type: 'button', className: 'dwf-btn dwf-btn--icon', 'aria-label': t('meta.removeRow', { name: row.name.trim() || String(index + 1) }), title: t('meta.removeRow', { name: row.name.trim() || String(index + 1) }), onClick: () => onRemove(row.id) }, Glyph.close()) : null));
+      }
+
+      function MetaEditor({ t, item, busy, failure, onSubmit, onDiscard }) {
+        const [draft, setDraft] = useState(() => draftFrom(item));
+        const dirty = draftFingerprint(draft) !== draftFingerprint(draftFrom(item));
+        const [errors, setErrors] = useState(null); // null until the first submit
+        const formRef = useRef(null);
+        // Typing a field clears its own error, the way the run form does.
+        const clearError = (id, field) => setErrors((prev) => {
+          if (!prev || !(id in prev)) return prev;
+          const next = { ...prev };
+          const entry = next[id];
+          if (entry && typeof entry === 'object') {
+            if (!entry[field]) return prev;
+            const rest = { ...entry }; delete rest[field]; if (Object.keys(rest).length === 0) delete next[id]; else next[id] = rest;
+          } else delete next[id];
+          return next;
+        });
+        const patch = (key, value) => { if (key === 'description') clearError('description'); setDraft((prev) => ({ ...prev, [key]: value })); };
+        const patchRow = (id, next, field) => { clearError(id, field); setDraft((prev) => ({ ...prev, args: prev.args.map((row) => (row.id === id ? next : row)) })); };
+        const removeRow = (id) => setDraft((prev) => ({ ...prev, args: prev.args.filter((row) => row.id !== id) }));
+        const addRow = () => setDraft((prev) => ({ ...prev, args: [...prev.args, { id: 'row-new-' + Date.now() + '-' + prev.args.length, name: '', type: 'string', required: false, default: '', description: '' }] }));
+        const submit = async (event) => {
+          event.preventDefault();
+          if (busy) return;
+          const { meta, errors: found } = buildMeta(draft);
+          setErrors(found);
+          const keys = Object.keys(found);
+          if (keys.length > 0) {
+            const field = formRef.current && formRef.current.querySelector('[aria-invalid="true"]');
+            if (field) field.focus();
+            return;
+          }
+          await onSubmit(meta);
+        };
+        const rowError = (row) => (errors && errors[row.id]) || null;
+        // A dirty editor keeps Escape for itself: the first one would otherwise throw the edits away.
+        const onKeyDown = (event) => { if (event.key === 'Escape' && dirty) event.stopPropagation(); };
+        return h('form', { id: 'dwf-meta-form', className: 'dwf-metaForm', ref: formRef, noValidate: true, onSubmit: submit, onKeyDown, 'aria-busy': busy || undefined },
+          dirty ? h('div', { key: 'bar', className: 'dwf-metaBar', role: 'group', 'aria-label': t('action.saveMeta') },
+            h('span', { className: 'dwf-metaBarText', role: 'status' }, t('meta.unsaved')),
+            h(Button, { disabled: busy, onClick: onDiscard }, t('action.discard')),
+            h(Button, { variant: 'primary', busy, type: 'submit' }, t('action.saveMeta'))) : null,
+          failure ? h(ErrorBox, { key: 'failure', title: t('meta.saveFailed'), error: failure, t, compact: true }) : null,
+          h('div', { className: 'dwf-field' },
+            h('label', { className: 'dwf-label', htmlFor: 'dwf-meta-description' }, t('detail.description'), h('span', { className: 'dwf-required', 'aria-hidden': true }, '*')),
+            h('textarea', { id: 'dwf-meta-description', className: 'dwf-input', value: draft.description, 'data-meta-field': 'description', required: true, 'aria-required': 'true', 'aria-invalid': errors && errors.description ? 'true' : undefined, 'aria-describedby': errors && errors.description ? 'dwf-meta-description-error' : undefined, onChange: (event) => patch('description', event.target.value) }),
+            errors && errors.description ? h('p', { className: 'dwf-fieldError', id: 'dwf-meta-description-error', role: 'alert' }, t(errors.description)) : null),
+          h('div', { className: 'dwf-field' },
+            h('label', { className: 'dwf-label', htmlFor: 'dwf-meta-when' }, t('detail.whenToUse')),
+            h('textarea', { id: 'dwf-meta-when', className: 'dwf-input', value: draft.whenToUse, 'data-meta-field': 'whenToUse', onChange: (event) => patch('whenToUse', event.target.value) })),
+          h('div', { className: 'dwf-field' },
+            h('span', { className: 'dwf-label' }, t('detail.args')),
+            draft.args.length === 0 ? h('p', { className: 'dwf-hint' }, t('detail.args.empty')) : null,
+            h('div', { className: 'dwf-tableWrap' }, h('table', { className: 'dwf-table dwf-argEdit' },
+              h('thead', null, h('tr', null,
+                h('th', { scope: 'col' }, t('args.name')), h('th', { scope: 'col' }, t('args.type')), h('th', { scope: 'col' }, t('args.required')),
+                h('th', { scope: 'col' }, t('args.default')), h('th', { scope: 'col' }, t('args.description')), h('th', { scope: 'col' }, h('span', { className: 'dwf-optional' }, t('runs.actions'))))),
+              h('tbody', null, draft.args.map((row, index) => h(MetaArgRow, { key: row.id, row, index, error: rowError(row), t, onChange: patchRow, onRemove: removeRow, canRemove: true }))))),
+            h(Button, { size: 'sm', icon: Glyph.plus(), onClick: addRow }, t('meta.addRow'))));
+      }
+
       const STATUS_KEY = { running: 'status.running', completed: 'status.completed', failed: 'status.failed', cancelled: 'status.cancelled' };
       function StatusBadge({ status, t }) {
         const known = Boolean(STATUS_KEY[status]);
@@ -1423,7 +1791,7 @@ select.dwf-input{cursor:pointer}
           long ? h('button', { type: 'button', className: 'dwf-summaryToggle', 'aria-expanded': open, onClick: () => setOpen((value) => !value) }, t(open ? 'runs.collapse' : 'runs.expand')) : null);
       }
 
-      function RunsSection({ t, locale, runs, canOpen, onOpen, now, onSelect, openId }) {
+      function RunsSection({ t, locale, runs, canOpen, onOpen, onRerun, onRevise, now, onSelect, openId }) {
         const items = (runs.data && Array.isArray(runs.data.items)) ? runs.data.items : EMPTY;
         let body;
         if (runs.status === 'loading' || runs.status === 'idle') {
@@ -1435,7 +1803,9 @@ select.dwf-input{cursor:pointer}
         } else {
           body = h('div', { className: 'dwf-tableWrap' }, h('table', { className: 'dwf-table' },
             h('thead', null, h('tr', null,
-              h('th', { scope: 'col' }, t('runs.time')), h('th', { scope: 'col' }, t('runs.status')), h('th', { scope: 'col' }, t('runs.args')), h('th', { scope: 'col' }, t('runs.session')))),
+              h('th', { scope: 'col' }, t('runs.time')), h('th', { scope: 'col' }, t('runs.status')), h('th', { scope: 'col' }, t('runs.args')),
+              // The two per-run entries of CONTRACT §9.4; 打开会话 stays the last cell.
+              h('th', { scope: 'col' }, t('runs.actions')), h('th', { scope: 'col' }, t('runs.session')))),
             h('tbody', null, items.map((run) => {
               const started = run.startedAt ? stamp(run.startedAt, locale) : null;
               const argsText = compactJson(run.args) || t('runs.noArgs');
@@ -1455,6 +1825,9 @@ select.dwf-input{cursor:pointer}
                     started ? h('span', { className: 'dwf-runRelative' }, relative(run.startedAt, locale, t, now)) : null)),
                 h('td', null, h(StatusBadge, { status: run.status, t })),
                 h('td', null, h('code', { className: 'dwf-code dwf-args', title: argsText }, argsText), run.summary ? h(RunSummary, { text: String(run.summary), t }) : null),
+                h('td', null, h('span', { className: 'dwf-runActions' },
+                  h(Button, { size: 'sm', variant: 'ghost', icon: Glyph.play(), disabled: !onRerun, title: t('runs.rerunFor'), onClick: (event) => onRerun(run, event.currentTarget) }, t('action.rerun')),
+                  h(Button, { size: 'sm', variant: 'ghost', disabled: !onRevise, title: t('runs.reviseFor'), onClick: (event) => onRevise(run, event.currentTarget) }, t('action.revise')))),
                 h('td', null, canOpen
                   ? h(Button, { size: 'sm', variant: 'ghost', icon: Glyph.open(), onClick: () => onOpen(run) }, t('runs.open'))
                   : h('code', { className: 'dwf-code', title: t('runs.unavailable') }, run.sessionId || t('args.none'))));
@@ -1466,7 +1839,7 @@ select.dwf-input{cursor:pointer}
           body);
       }
 
-      function DetailPane({ t, locale, selected, detail, runs, canOpen, onOpenRun, onSelectRun, openRunId, onClose, onRun, onPromote, onDelete, promoteBusy, actionError, now, onKeyDown }) {
+      function DetailPane({ t, locale, selected, detail, runs, canOpen, onOpenRun, onSelectRun, openRunId, onClose, onRun, onRerun, onRevise, onEdit, editing, metaBusy, metaFailure, metaWarnings, metaEpoch, onMetaSubmit, onMetaDiscard, onCopyPath, onPromote, onDelete, promoteBusy, actionError, now, onKeyDown }) {
         const panelRef = useRef(null);
         useEffect(() => {
           if (panelRef.current) panelRef.current.focus({ preventScroll: true });
@@ -1492,15 +1865,27 @@ select.dwf-input{cursor:pointer}
               h('div', { className: 'dwf-noticeBody' }, h('p', null, t('scope.shadowed')))) : null,
             h('div', { key: 'actions', className: 'dwf-actions', role: 'group', 'aria-label': t('actions.label') },
               h(Button, { variant: 'primary', icon: Glyph.play(), disabled: !item.valid, title: runBlocked, onClick: onRun }, t('action.run')),
+              // CONTRACT §9.4: the last run's arguments prefilled; the file rewritten by the Agent.
+              h(Button, { icon: Glyph.play(), disabled: !item.valid || editing, title: runBlocked, onClick: (event) => onRerun(null, event.currentTarget) }, t('action.rerun')),
+              h(Button, { disabled: editing, onClick: onRevise }, t('action.revise')),
               item.scope === 'project' ? h(Button, { busy: promoteBusy, icon: Glyph.up(), disabled: !item.valid, onClick: onPromote }, t('action.promote')) : null,
+              // A file whose header does not parse is repaired in a conversation, not edited here.
+              item.valid ? h(Button, { icon: Glyph.pencil(), disabled: !item.valid, 'aria-pressed': editing || undefined, onClick: onEdit }, t('action.editMeta')) : null,
               h(Button, { variant: 'danger', onClick: onDelete }, t('action.delete'))),
             actionError ? h(ErrorBox, { key: 'actionError', title: t('action.failed'), error: actionError, t, onRetry: onPromote, compact: true }) : null,
-            h('div', { key: 'about', className: 'dwf-section' },
-              h('h3', { className: 'dwf-sectionTitle' }, t('detail.description')),
-              h('p', null, item.description || t('detail.noDescription')),
-              item.whenToUse ? h('h3', { className: 'dwf-sectionTitle dwf-sectionTitle--sub' }, t('detail.whenToUse')) : null,
-              item.whenToUse ? h('p', null, item.whenToUse) : null),
-            h('div', { key: 'args', className: 'dwf-section' },
+            metaWarnings.length > 0 ? h('div', { key: 'saveWarnings', className: 'dwf-notice', role: 'status' },
+              h('span', { className: 'dwf-noticeIcon' }, Glyph.warn({ width: 16, height: 16 })),
+              h('div', { className: 'dwf-noticeBody' },
+                h('p', { className: 'dwf-noticeTitle' }, t('detail.warnings')),
+                metaWarnings.map((warning, index) => h('p', { key: index }, warning)))) : null,
+            editing && item.valid
+              ? h(MetaEditor, { key: 'editor-' + metaEpoch, t, item, busy: metaBusy, failure: metaFailure, onSubmit: onMetaSubmit, onDiscard: onMetaDiscard })
+              : h('div', { key: 'about', className: 'dwf-section' },
+                h('h3', { className: 'dwf-sectionTitle' }, t('detail.description')),
+                h('p', null, item.description || t('detail.noDescription')),
+                item.whenToUse ? h('h3', { className: 'dwf-sectionTitle dwf-sectionTitle--sub' }, t('detail.whenToUse')) : null,
+                item.whenToUse ? h('p', null, item.whenToUse) : null),
+            editing && item.valid ? null : h('div', { key: 'args', className: 'dwf-section' },
               h('h3', { className: 'dwf-sectionTitle' }, t('detail.args')),
               Object.keys(args).length === 0 ? h('p', { className: 'dwf-optional' }, t('detail.args.empty')) : h(ArgsTable, { args, t })),
             h('dl', { key: 'meta', className: 'dwf-meta dwf-section' },
@@ -1513,9 +1898,9 @@ select.dwf-input{cursor:pointer}
                 item.warnings.map((warning, index) => h('p', { key: index }, warning)))) : null,
             h('div', { key: 'script', className: 'dwf-section' },
               h('h3', { className: 'dwf-sectionTitle' }, t('detail.script')),
-              h(ScriptBlock, { script: item.script, t }),
+              h(ScriptBlock, { script: item.script, path: item.path, t, onCopyPath }),
               h('p', { className: 'dwf-scriptHint' }, t('detail.script.hint'))),
-            h(RunsSection, { key: 'runs', t, locale, runs, canOpen, onOpen: onOpenRun, onSelect: onSelectRun, openId: openRunId, now }),
+            h(RunsSection, { key: 'runs', t, locale, runs, canOpen, onOpen: onOpenRun, onRerun: editing ? null : onRerun, onRevise: editing ? null : onRevise, onSelect: onSelectRun, openId: openRunId, now }),
           ];
         }
         return h('aside', { className: 'dwf-detail', role: 'region', 'aria-label': t('detail.label'), ref: panelRef, tabIndex: -1, onKeyDown },
@@ -1557,6 +1942,12 @@ select.dwf-input{cursor:pointer}
         const [promoteBusy, setPromoteBusy] = useState(false);
         const [deleteBusy, setDeleteBusy] = useState(false);
         const [actionError, setActionError] = useState(null);
+        // The metadata editor (CONTRACT §9.4): open or closed, and its save in flight / refused.
+        const [metaEditing, setMetaEditing] = useState(false);
+        const [metaBusy, setMetaBusy] = useState(false);
+        const [metaFailure, setMetaFailure] = useState(null);
+        const [metaWarnings, setMetaWarnings] = useState(EMPTY); // what the last save answered
+        const [metaEpoch, setMetaEpoch] = useState(0); // bumps to remount the editor with the file's text
         const rowRef = useRef(null); // the row that opened the detail; gets focus back on close
         const headingRef = useRef(null);
         const mounted = useRef(true);
@@ -1617,6 +2008,9 @@ select.dwf-input{cursor:pointer}
           rowRef.current = trigger || null;
           setActionError(null);
           setRunView(null);
+          setMetaEditing(false);
+          setMetaFailure(null);
+          setMetaWarnings(EMPTY);
           setSelected({ name: item.name, scope: scopeOf(item) });
         };
         // A run-history row opens that run's timeline in the detail area; `back` returns to the workflow.
@@ -1636,6 +2030,9 @@ select.dwf-input{cursor:pointer}
           setSelected(null);
           setRunView(null);
           setActionError(null);
+          setMetaEditing(false);
+          setMetaFailure(null);
+          setMetaWarnings(EMPTY);
           rowRef.current = null;
           runRowRef.current = null;
           if (row && row.isConnected) row.focus();
@@ -1645,6 +2042,9 @@ select.dwf-input{cursor:pointer}
           if (event.key !== 'Escape' || event.defaultPrevented || dialog || !selected) return;
           event.preventDefault();
           event.stopPropagation();
+          // Escape in the editor leaves it first (a dirty editor swallows the key itself); the
+          // second one closes the detail.
+          if (metaEditing) { setMetaEditing(false); setMetaFailure(null); setMetaWarnings(EMPTY); return; }
           if (runView !== null) closeRun();
           else closeDetail();
         };
@@ -1674,6 +2074,64 @@ select.dwf-input{cursor:pointer}
           setDialog(null);
           notify('success', t('notice.createStarted'));
           await jumpTo(result ? result.sessionId : undefined);
+        };
+        // ---- CONTRACT §9.4: 再次运行, 在对话里修订, 复制路径, the metadata editor ---------------
+        // `preset` is the recorded run's args: the run dialog prefills from them, and adds a
+        // string field for any name the file no longer declares. No record -> the plain form.
+        const rerun = (run, trigger) => setDialog({ type: 'run', preset: run && run.args && typeof run.args === 'object' ? run.args : null, trigger: trigger || null });
+        const rerunLatest = (trigger) => {
+          const latest = runs.data && Array.isArray(runs.data.items) ? runs.data.items[0] : null; // newest first
+          rerun(latest || {}, trigger);
+        };
+        const revise = (trigger) => setDialog({ type: 'revise', trigger: trigger || null });
+        const handleReviseSubmit = async (text) => {
+          const workflow = selectedItem || selected;
+          const result = await api.create(cwd, reviseBrief({ name: selected.name, path: workflow.path, scope: selected.scope }, text));
+          if (!mounted.current) return;
+          setDialog(null);
+          notify('success', t('notice.createStarted'));
+          await jumpTo(result ? result.sessionId : undefined);
+        };
+        const leaveMetaEdit = () => { setMetaEditing(false); setMetaFailure(null); setMetaWarnings(EMPTY); };
+        const toggleMetaEdit = () => {
+          if (metaBusy) return;
+          setMetaEditing((value) => !value);
+          setMetaFailure(null);
+        };
+        // 放弃更改 keeps the editor open and gives it a fresh draft from the file.
+        const discardMeta = () => {
+          if (metaBusy) return;
+          setMetaFailure(null);
+          setMetaWarnings(EMPTY);
+          setMetaEpoch((value) => value + 1);
+        };
+        // `meta.args` is always sent: an omitted `args` would keep the file's table (CONTRACT §9.1).
+        const handleMetaSubmit = async (meta) => {
+          if (metaBusy) return;
+          setMetaBusy(true);
+          setMetaFailure(null);
+          let result = null;
+          try {
+            result = await api.updateMeta(cwd, selected.name, selected.scope, meta);
+          } catch (error) {
+            if (mounted.current) setMetaFailure(error);
+            return;
+          } finally {
+            if (mounted.current) setMetaBusy(false);
+          }
+          if (!mounted.current) return;
+          setMetaEditing(false);
+          // The Host drops a default that does not fit its type and says so in `warnings`.
+          setMetaWarnings(result && Array.isArray(result.warnings) ? result.warnings.filter((text) => typeof text === 'string' && text) : EMPTY);
+          notify('success', t('action.saveMeta.done'));
+          detail.retry(); // the header just written, read back
+          list.retry(); // the list line shows the description
+        };
+        const copyPath = async () => {
+          const path = selectedItem ? selectedItem.path : '';
+          const ok = path ? await copyText(path) : false;
+          if (!mounted.current) return;
+          notify(ok ? 'success' : 'error', t(ok ? 'detail.pathCopied' : 'detail.copyPathFailed'));
         };
         const handleDelete = async () => {
           if (deleteBusy) return;
@@ -1737,6 +2195,8 @@ select.dwf-input{cursor:pointer}
           promoteBusy, deleteBusy, actionError, list, detail, runs, timeline, runRecord, rows, items,
           select, openRun, closeRun, closeDetail, onPageKeyDown, onListKeyDown, newWorkflow,
           handleRunSubmit, handleCreateSubmit, handleDelete, handlePromote, handleOpenRun,
+          metaEditing, metaBusy, metaFailure, metaWarnings, metaEpoch, toggleMetaEdit, discardMeta, handleMetaSubmit, copyPath,
+          rerun, rerunLatest, revise, handleReviseSubmit,
           canOpen: canOpenSession(), selectedItem,
         };
       }
@@ -1835,6 +2295,11 @@ select.dwf-input{cursor:pointer}
           t: c.t, locale: c.locale, selected: c.selected, detail: c.detail, runs: c.runs, canOpen: c.canOpen, now: c.now,
           onOpenRun: c.handleOpenRun, onSelectRun: c.openRun, openRunId: c.runView, onClose: c.closeDetail, onKeyDown: c.onPageKeyDown,
           onRun: (event) => c.setDialog({ type: 'run', trigger: event.currentTarget }),
+          // The detail button passes no run: the newest record prefills. The history rows pass theirs.
+          onRerun: (run, trigger) => (run ? c.rerun(run, trigger) : c.rerunLatest(trigger)),
+          onRevise: (trigger) => c.revise(trigger),
+          onEdit: c.toggleMetaEdit, editing: c.metaEditing, metaBusy: c.metaBusy, metaFailure: c.metaFailure, metaWarnings: c.metaWarnings, metaEpoch: c.metaEpoch, onMetaSubmit: c.handleMetaSubmit, onMetaDiscard: c.discardMeta,
+          onCopyPath: c.copyPath,
           onPromote: c.handlePromote, promoteBusy: c.promoteBusy, actionError: c.actionError,
           onDelete: (event) => c.setDialog({ type: 'delete', trigger: event.currentTarget }),
         });
@@ -1855,10 +2320,13 @@ select.dwf-input{cursor:pointer}
         const { t, dialog, selectedItem } = c;
         const returnFocusTo = () => dialog && dialog.trigger; // the control that opened the dialog
         if (dialog && dialog.type === 'run' && selectedItem) {
-          return h(RunDialog, { t, workflow: selectedItem, onSubmit: c.handleRunSubmit, onClose: () => c.setDialog(null), returnFocusTo });
+          return h(RunDialog, { t, workflow: selectedItem, preset: dialog.preset, onSubmit: c.handleRunSubmit, onClose: () => c.setDialog(null), returnFocusTo });
         }
         if (dialog && dialog.type === 'create') {
           return h(CreateDialog, { t, onSubmit: c.handleCreateSubmit, onClose: () => c.setDialog(null), returnFocusTo });
+        }
+        if (dialog && dialog.type === 'revise' && selectedItem) {
+          return h(ReviseDialog, { t, workflow: selectedItem, onSubmit: c.handleReviseSubmit, onClose: () => c.setDialog(null), returnFocusTo });
         }
         if (dialog && dialog.type === 'delete' && selectedItem) {
           return h(DeleteDialog, { t, workflow: selectedItem, pending: c.deleteBusy, error: dialog.error || null, onConfirm: c.handleDelete, onClose: () => { if (!c.deleteBusy) c.setDialog(null); }, returnFocusTo });
@@ -2178,6 +2646,13 @@ select.dwf-input{cursor:pointer}
       const CARD_POLL_MS = TIMELINE_POLL_MS; // timeline refresh while the run is live
       const CARD_TICK_MS = 1000; // running durations re-read the clock this often
       const CARD_ENDING = new Set(['completed', 'failed', 'cancelled']);
+      // The states that show the figure row under the header (CONTRACT §9.4): the ended ones and a
+      // run the Host lost at a fork boundary. Only a completed or failed run can be run again.
+      const CARD_FIGURE = new Set(['completed', 'failed', 'cancelled', 'interrupted']);
+      const CARD_AGAIN = new Set(['completed', 'failed']);
+      const CARD_JUMP_MS = 250; // lets the "started" note paint before the session opens
+      const CARD_NOTICE_MS = 5000; // notes that need no answer dismiss themselves
+      const CARD_DASH = '\u2014';
       const CARD_EMPTY = {};
       const CARD_STATUS_KEY = {
         running: 'card.status.running',
@@ -2376,6 +2851,42 @@ select.dwf-input{cursor:pointer}
         return hours ? hours + ':' + pad(minutes) + ':' + pad(total % 60) : minutes + ':' + pad(total % 60);
       }
 
+      // The duration of a finished run, ZCode's figure style: seconds under a minute, minutes and
+      // seconds under an hour, hours and minutes from there ("4m 12s").
+      function cardSpan(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return '';
+        const total = Math.round(ms / 1000);
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const seconds = total % 60;
+        if (hours) return hours + 'h ' + minutes + 'm';
+        if (minutes) return minutes + 'm ' + seconds + 's';
+        return seconds + 's';
+      }
+
+      // The figure row of an ended run (CONTRACT §9.4): duration, distinct subagents, phases. Every
+      // number comes from the timeline-backed run; a field that is not known is the dash, never a
+      // made-up zero. Without a timeline the row is all dashes: the node alone cannot say how many
+      // phases the script declared or when the run ended.
+      function cardFigures(run, hasTimeline) {
+        const start = Date.parse(run.startedAt || '');
+        const end = Date.parse(run.endedAt || '');
+        const duration = hasTimeline && Number.isFinite(start) && Number.isFinite(end) ? cardSpan(end - start) : '';
+        const known = Boolean(hasTimeline);
+        return {
+          duration: duration || CARD_DASH,
+          agents: known ? String(run.agents) : CARD_DASH,
+          phases: known ? String(run.phases.length) : CARD_DASH,
+        };
+      }
+
+      // This run's record among the saved runs of its name: by the engine's runId, else by the
+      // record's own id (what POST /stop accepts too). null when no record is this run.
+      function cardRecord(items, runId) {
+        if (!runId || !Array.isArray(items)) return null;
+        return items.find((item) => item && typeof item === 'object' && (String(item.runId) === runId || String(item.id) === runId)) || null;
+      }
+
       const cardClocks = new Map();
       function cardClock(iso, lang) {
         const ms = Date.parse(iso);
@@ -2400,6 +2911,9 @@ select.dwf-input{cursor:pointer}
         script: (props) => glyph(props, h('path', { d: 'M4.5 2.5h5.5l2.5 2.5v8a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5z' }), h('path', { d: 'M6 8.5h4M6 10.5h4' })),
         // The arrow that stands for "this opens something".
         go: (props) => glyph(props, h('path', { d: 'M5.5 10.5l5-5' }), h('path', { d: 'M6.5 5.5h4v4' })),
+        // Run again: the play mark of the page's Run button.
+        play: (props) => glyph(props, h('path', { d: 'M5.5 3.5v9l7-4.5z', fill: 'currentColor', stroke: 'none' })),
+        pencil: (props) => glyph(props, h('path', { d: 'M9.5 3.5l3 3M3 13l.75-3.25 7-7a1.06 1.06 0 0 1 1.5 0l1 1a1.06 1.06 0 0 1 0 1.5l-7 7z' })),
       };
 
       // The mark of a status, at the caller's colour (running spins).
@@ -2590,11 +3104,10 @@ select.dwf-input{cursor:pointer}
             : null);
       }
 
-      // The run's log() lines, with the saved workflow's source when its name still resolves.
-      function ScriptPanel({ run, timeline, cwd, now, t, getLang, onClose }) {
+      // The run's log() lines, with the saved workflow's source when its name still resolves. The
+      // read of the saved workflow is the card's (`source`): the ended-run actions share it.
+      function ScriptPanel({ run, timeline, source, now, t, getLang, onClose }) {
         const name = run.name;
-        const canLoad = Boolean(cwd && name);
-        const source = useResource((signal) => api.get(cwd, name, undefined, signal), { enabled: canLoad, key: canLoad ? cwd + '\n' + name : null });
         const [showSource, setShowSource] = useState(false);
         const lang = getLang();
         const missing = timeline.status === 'error' && !timeline.data;
@@ -2754,6 +3267,98 @@ select.dwf-input{cursor:pointer}
         // Opening a child session needs the workspace service; without it the card shows the id only.
         const canOpen = typeof openSession === 'function' && (typeof props.canOpenSession !== 'function' || props.canOpenSession() !== false);
 
+        // ---- stopping the whole run, and running it again (CONTRACT §9.4) ------------------
+        // The saved workflow of the run's name, read for the Session's folder once the card has a
+        // reason to (the Script panel open, or a run that can be run again).
+        const cwd = props.cwd || sessionCwd;
+        const again = CARD_AGAIN.has(run.status);
+        const canLoad = Boolean(cwd && run.name);
+        const needsSource = again || panel === 'script';
+        const source = useResource((signal) => api.get(cwd, run.name, undefined, signal), { enabled: canLoad && needsSource, key: canLoad ? cwd + '\n' + run.name : null });
+        // This run's record, among the last fifty of its name: what 再次运行 prefills from.
+        const records = useResource((signal) => api.runs(run.name, signal), { enabled: canLoad && again, key: canLoad ? 'runs\n' + run.name : null });
+        const record = useMemo(() => {
+          if (!again || records.status !== 'ready' || !records.data) return null;
+          return cardRecord(records.data.items, runId);
+        }, [again, records.status, records.data, runId]);
+        // The two entries need the saved workflow to resolve and a record to be this run.
+        const saved = source.status === 'ready' && source.data && typeof source.data === 'object' && cardText(source.data.name) ? source.data : null;
+        const canAgain = Boolean(again && record && saved);
+        const [dialog, setDialog] = useState(null); // null | 'run' | 'revise'
+        const [dialogTrigger, setDialogTrigger] = useState(null);
+        // A note under the header: a stop the Host could only partly do, a start, or a failure to open.
+        const [runNote, setRunNote] = useState(null); // null | { tone: 'warn' | 'error' | 'ok', text }
+        const [runStopping, setRunStopping] = useState(false);
+        const stopAsked = useRef(false); // a stop the Host accepted: not offered again for this run
+        useEffect(() => {
+          if (!runNote || runNote.tone === 'error') return undefined;
+          const timer = setTimeout(() => setRunNote(null), CARD_NOTICE_MS);
+          return () => clearTimeout(timer);
+        }, [runNote]);
+        // A note belongs to the status it was raised in.
+        const noteStatus = useRef(run.status);
+        useEffect(() => {
+          if (noteStatus.current === run.status) return;
+          noteStatus.current = run.status;
+          setRunNote(null);
+        }, [run.status]);
+        const runStoppable = running && members.some((member) => member.status === 'running' && member.childId);
+        const stopRun = useCallback(async () => {
+          setRunStopping(true);
+          let result = null;
+          let failure = null;
+          try {
+            result = await api.stop(runId);
+          } catch (error) {
+            failure = error;
+          }
+          if (!alive.current) return;
+          setRunStopping(false);
+          if (failure || !result || result.ok !== true) {
+            setRunNote({ tone: 'error', text: t('card.run.stopFailed', { message: failure ? errorText(failure, t) : t('card.agent.stopUnknown') }) });
+            return;
+          }
+          stopAsked.current = true;
+          // Best effort (CONTRACT §9.1): the engine settles the run; the poll shows it. A subagent
+          // the Host could not interrupt is said here.
+          if (Array.isArray(result.failed) && result.failed.length) setRunNote({ tone: 'warn', text: t('card.run.stopPartial') });
+          retry();
+        }, [runId, retry, t]);
+        // After a successful start the Host opened a Session: say so, then go there.
+        const jumpTo = async (sessionId, text) => {
+          setDialog(null);
+          setDialogTrigger(null);
+          setRunNote({ tone: 'ok', text });
+          if (typeof sessionId !== 'string' || sessionId === '') return;
+          await new Promise((resolve) => { setTimeout(resolve, CARD_JUMP_MS); });
+          if (!alive.current) return;
+          let opened = null;
+          try {
+            if (typeof openSession !== 'function') opened = { ok: false, reason: 'unavailable' };
+          else opened = openSession(sessionId);
+          } catch (error) {
+            opened = { ok: false, error };
+          }
+          if (opened && opened.ok) return;
+          const message = opened && opened.error && opened.error.message ? opened.error.message : sessionId;
+          const unavailable = Boolean(opened) && opened.reason === 'unavailable';
+          setRunNote({ tone: 'error', text: t(unavailable ? 'card.jump.unavailable' : 'card.jump.failed', unavailable ? { id: sessionId } : { message }) });
+        };
+        const handleRerunSubmit = async (args) => {
+          const result = await api.run(cardText(record.cwd) || cwd, saved.name, args, saved.shadowed ? 'global' : undefined);
+          if (!alive.current) return;
+          await jumpTo(result ? result.sessionId : undefined, t(result && result.handoff ? 'card.revise.started' : 'card.rerun.started'));
+        };
+        const handleReviseSubmit = async (text) => {
+          const result = await api.create(cwd || cardText(record.cwd), reviseBrief({ name: saved.name, path: saved.path, scope: saved.scope }, text));
+          if (!alive.current) return;
+          await jumpTo(result ? result.sessionId : undefined, t('card.revise.started'));
+        };
+        const openDialog = (kind, trigger) => { setDialogTrigger(trigger); setDialog(kind); };
+        const closeDialog = useCallback(() => { setDialog(null); setDialogTrigger(null); }, []);
+        const returnFocusTo = useCallback(() => dialogTrigger, [dialogTrigger]);
+        const dialogProps = { t, onClose: closeDialog, returnFocusTo };
+
         // ---- what is on display ----------------------------------------------------------
         const all = members;
         const selected = typeof panel === 'number' ? all.find((member) => member.seq === panel) || null : null;
@@ -2763,6 +3368,7 @@ select.dwf-input{cursor:pointer}
           return (member && member.label) || t('card.agent.unnamed');
         };
         const open = Boolean(openState.open);
+        const figure = useMemo(() => cardFigures(run, Boolean(live)), [run, live]);
         // The chips a phase folded away open in place, per phase, for as long as the card is mounted.
         const [unfolded, setUnfolded] = useState(() => new Set());
         const onUnfold = useCallback((key) => setUnfolded((prev) => {
@@ -2827,12 +3433,39 @@ select.dwf-input{cursor:pointer}
             h('span', { className: 'dwf-rc-status' }, cardStatusLabel(run.status, t)),
             h('span', { className: 'dwf-rc-name', title: run.name }, run.name),
             h('span', { className: 'dwf-rc-counts' }, cardCounts(run, t)),
+            // Stop the whole run: only while it runs and a running subagent has a session to
+            // interrupt, and not once the Host accepted a stop.
+            runStoppable && !stopAsked.current
+              ? h('button', {
+                type: 'button', className: 'dwf-rc-runstop', 'aria-busy': runStopping, disabled: runStopping,
+                onClick: stopRun,
+              }, CARD_GLYPH.stop({ width: 10, height: 10 }), runStopping ? t('card.run.stopping') : t('card.run.stop'))
+              : null,
             h('button', { type: 'button', className: 'dwf-rc-script', 'aria-pressed': panel === 'script', onClick: () => pick('script') },
               CARD_GLYPH.script({ width: 12, height: 12 }), t('card.script.label')),
             h('button', {
               type: 'button', className: 'dwf-rc-toggle', 'aria-expanded': open, 'aria-controls': bodyId,
               'aria-label': open ? t('card.collapse') : t('card.expand'), onClick: toggleOpen,
             }, CARD_GLYPH.chevron({ className: 'dwf-rc-chevron' }))),
+          // The figure row of an ended run, with the two entries of a completed or failed one.
+          CARD_FIGURE.has(run.status)
+            ? h('div', { className: 'dwf-rc-figure' },
+              [['card.run.duration', 'duration'], ['card.figure.agents', 'agents'], ['card.figure.phases', 'phases']].map(([key, field]) => h('span', { key: field, className: 'dwf-rc-fig' },
+                h('span', { className: 'dwf-rc-fig-value' }, figure[field]),
+                h('span', { className: 'dwf-rc-fig-label' }, t(key)))),
+              canAgain
+                ? h('span', { className: 'dwf-rc-acts' },
+                  h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', onClick: (event) => { const trigger = event.currentTarget; openDialog('run', trigger); } }, CARD_GLYPH.play({ width: 12, height: 12 }), t('card.rerun')),
+                  h('button', { type: 'button', className: 'dwf-btn dwf-btn--sm dwf-btn--outline', onClick: (event) => { const trigger = event.currentTarget; openDialog('revise', trigger); } }, CARD_GLYPH.pencil({ width: 12, height: 12 }), t('card.revise')))
+                : null)
+            : null,
+          runNote
+            ? (runNote.tone === 'ok'
+              ? h('p', { key: 'note', className: 'dwf-rc-note', role: 'status' }, runNote.text)
+              : h('p', { key: 'note', className: 'dwf-rc-alert', role: runNote.tone === 'error' ? 'alert' : 'status', 'data-tone': runNote.tone === 'warn' ? 'warn' : undefined },
+                h('span', { className: 'dwf-rc-alert-text' }, runNote.text),
+                h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => setRunNote(null) }, CARD_GLYPH.close({ width: 12, height: 12 }))))
+            : null,
           h('div', { className: 'dwf-rc-body', id: bodyId },
             run.phases.length
               ? h(PhaseTrack, {
@@ -2843,12 +3476,19 @@ select.dwf-input{cursor:pointer}
             [...stopErrors].map(([seq, message]) => h('p', { key: seq, className: 'dwf-rc-alert', role: 'alert' },
               h('span', { className: 'dwf-rc-alert-text' }, t('card.agent.stopFailed', { name: nameOf(seq), message })),
               h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => dismissStopError(seq) }, CARD_GLYPH.close({ width: 12, height: 12 })))),
-            panel === 'script' ? h(ScriptPanel, { run, timeline, cwd: props.cwd || sessionCwd, now, t, getLang, onClose: closePanel }) : null,
+            panel === 'script' ? h(ScriptPanel, { run, timeline, source, now, t, getLang, onClose: closePanel }) : null,
             selected ? h(AgentPanel, {
               key: selected.seq, member: selected, run, phase: selectedPhase, now, lang, t,
               canOpen, canStop, stopping: stopping.has(selected.seq), openError,
               onOpen: () => openChild(selected), onStop: () => stop(selected), onClose: closePanel,
-            }) : null));
+            }) : null),
+          // The page's dialogs, over the timeline (they portal to the body).
+          dialog === 'run' && canAgain
+            ? h(RunDialog, { ...dialogProps, workflow: saved, preset: record.args && typeof record.args === 'object' ? record.args : null, onSubmit: handleRerunSubmit })
+            : null,
+          dialog === 'revise' && canAgain
+            ? h(ReviseDialog, { ...dialogProps, workflow: saved, onSubmit: handleReviseSubmit })
+            : null);
       }
 
       // A render that throws gives the seat back to the official node instead of an empty row.

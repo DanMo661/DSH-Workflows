@@ -150,7 +150,7 @@ test('index: apply wires the command, the end listener, the run records and the 
     assert.equal(typeof command.input.hint, 'string')
     assert.equal(command.recordInput, undefined)
     assert.equal(typeof state.events['workflow/end'], 'function')
-    assert.equal(state.routes.length, 9)
+    assert.equal(state.routes.length, 11)
     // Every engine event feeds the timeline; `workflow/end` also settles the run record.
     assert.deepEqual(Object.keys(state.events).filter((name) => name.startsWith('workflow/')).sort(), ['workflow/agent-end', 'workflow/agent-start', 'workflow/end', 'workflow/log', 'workflow/phase', 'workflow/start'])
     state.events['workflow/phase']({ id: 'r-me', meta: { name: 'n' } }, 'reviewing')

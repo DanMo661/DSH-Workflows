@@ -2,21 +2,23 @@
  * DSH-Workflows — Host side.
  *
  * Registers the `/workflow` command, the `/api/dsh-workflows` routes and the `workflow/*`
- * listeners, keeps the run records under `<DSH_HOME>/dsh-workflows/runs.json` and the live
- * timelines of the runs it started in memory.
+ * listeners, keeps the run records under `<DSH_HOME>/dsh-workflows/runs.json`, the live
+ * timelines of the runs it started in memory and a snapshot of each on disk (9.2).
  *
  * Composition notes (see docs/HOST-NOTES.md for the evidence):
  * - `inject` names only services every composition has (`commands`, `tools`). `workflowEngine`
  *   never appears here: on Desktop it lives inside each Agent preset and a root `inject` for it
  *   never activates. Optional services (`connection`, `sessionController`, `jobs`, `settings`,
- *   `workspaceRegistry`, `sessionTitle`) are read with `ctx.get()` and checked before use.
+ *   `workspaceRegistry`, `sessionTitle`, `remote`) are read with `ctx.get()` and checked before use.
  * - Runs always go through `ctx.tools.execute` (background, no `log`), never the engine directly.
  */
+import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createStore } from './lib/store.js'
 import { RunStore } from './lib/runs.js'
 import { createRunner } from './lib/runner.js'
 import { createTimelineStore, TIMELINE_EVENTS } from './lib/timeline.js'
+import { createTimelinePersister, TIMELINES_DIR_NAME } from './lib/timeline-store.js'
 import { createCommandHandler } from './lib/command.js'
 import { registerRoutes } from './lib/routes.js'
 import { createLang } from './lib/locale.js'
@@ -40,13 +42,24 @@ export function apply(ctx) {
   let home
   try { home = ctx.get('profileContext')?.home } catch { home = undefined }
   const store = createStore({ home, t: text })
-  const runs = new RunStore({ dir: store.dataDir, interruptedSummary: text('runs.interrupted'), warn: (message) => warn(ctx, message) })
+  // One file per run under `<DSH_HOME>/dsh-workflows/timelines/`; a failed write is logged, nothing more.
+  const persister = createTimelinePersister({ dir: path.join(store.dataDir, TIMELINES_DIR_NAME), warn: (message) => warn(ctx, message) })
+  const runs = new RunStore({
+    dir: store.dataDir, interruptedSummary: text('runs.interrupted'), warn: (message) => warn(ctx, message),
+    // A record dropped by the cap takes its timeline file with it (9.2). runs.js stays free of timeline knowledge.
+    onEvict: (records) => { for (const record of records) if (record.runId !== undefined) persister.remove(String(record.runId)) },
+  })
   // Runs whose owning process is gone can never settle: mark them failed; this process's own keep running.
   runs.load()
 
   // Every workflow run in the process reports these six events, the model's own included.
   // `end` settles the run record; all of them build the timeline of the runs the plugin started.
-  const timeline = createTimelineStore()
+  // Every change of a kept timeline is reported to the persister: debounced while the run goes on,
+  // written at once when it ends.
+  const timeline = createTimelineStore({
+    storage: persister,
+    onChange: (runId, snapshot, { final }) => (final ? persister.writeNow(runId, snapshot) : persister.schedule(runId, snapshot)),
+  })
   const runner = createRunner({ ctx, runs, t: text, timeline, lang })
   for (const event of TIMELINE_EVENTS) {
     if (event === 'workflow/end') {
@@ -58,9 +71,14 @@ export function apply(ctx) {
       ctx.on(event, (info, extra) => timeline.onEvent(event, info, extra))
     }
   }
-  // On unload (a hot reload included) the pending run records are written, the retry timer
-  // cancelled and the buffered timelines dropped (they are per process anyway).
-  ctx.effect(() => async () => { await runs.flush(); runs.close(); timeline.dispose() }, 'dsh-workflows: flush run records')
+  // On unload (a hot reload included) the pending run records and timeline snapshots are written,
+  // the retry timer cancelled and the buffered timelines dropped (they are per process anyway).
+  ctx.effect(() => async () => {
+    await runs.flush()
+    runs.close()
+    persister.flush()
+    timeline.dispose()
+  }, 'dsh-workflows: flush run records and timelines')
 
   ctx.effect(() => ctx.commands.register({
     name: 'workflow',

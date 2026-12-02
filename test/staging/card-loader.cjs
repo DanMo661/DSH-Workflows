@@ -27,11 +27,13 @@ const FACTORY_NAMES = ['React', 'ReactDOM', 'h', 'useState', 'useEffect', 'useMe
 const EXPORTS = [
   'CARD_DICTS', 'CARD_CSS', 'CARD_SLOT', 'CARD_KEY', 'CARD_PRIORITY', 'CARD_POLL_MS', 'CARD_TONES', 'CARD_PINNED', 'CARD_FOLD_FROM', 'CARD_STEP', 'NS',
   'installRunCard', 'WorkflowRunCard', 'cardRun', 'cardRunId', 'cardAvatar', 'cardMemberKey', 'cardPinned', 'cardCounts', 'cardDuration',
+  'cardSpan', 'cardFigures', 'cardRecord',
 ];
-const HELPERS_START = 'class ApiError extends Error {';
-const HELPERS_END = 'const displayDefault =';
-const GLYPH_START = 'function glyph(props, ...children) {';
-const GLYPH_END = '// Same geometry as icon.svg';
+// From the factory's first constants up to (not including) DeleteDialog: the Host-route helpers
+// and hooks, the glyph, and the page controls the card's dialogs reuse (Dialog, Button, RunDialog,
+// ReviseDialog, reviseBrief: CONTRACT §9.4).
+const HELPERS_START = 'const EMPTY = [];';
+const HELPERS_END = 'function DeleteDialog({';
 const DICTS_HEAD = 'const DICTS = ';
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -63,14 +65,12 @@ function splitSection(source) {
   };
 }
 
-/** The real Host-route helpers and hooks of client.js, from ApiError up to the display formatters, and its svg glyph(). */
+/** The real Host-route helpers and hooks of client.js, its svg glyph() and the page controls up to the dialogs. */
 function helpersSource(client = CLIENT_SOURCE) {
   const start = client.indexOf(HELPERS_START);
   const end = client.indexOf(HELPERS_END, start);
-  const glyphStart = client.indexOf(GLYPH_START);
-  const glyphEnd = client.indexOf(GLYPH_END, glyphStart);
-  if (start < 0 || end < 0 || glyphStart < 0 || glyphEnd < 0) throw new Error('client.js no longer has the helper block the card section uses');
-  return client.slice(start, end) + '\n' + client.slice(glyphStart, glyphEnd);
+  if (start < 0 || end < 0 || start > end) throw new Error('client.js no longer has the helper block the card section uses');
+  return client.slice(start, end);
 }
 
 /** client.js's DICTS literal, evaluated (the card's keys are merged into it at the splice). */

@@ -307,3 +307,48 @@ Host 侧动手前或动手中，按交接文档 2.3「隔离实验怎么做的�
 7. `save <名字>` 的取数：能不能从会话日志读到最近一次 `workflow` 工具调用的 `arguments`。
 
 每条的结论写进 `docs/HOST-NOTES.md`。
+
+## 9. v0.4 增补（2026-12-02，P0 改进）
+
+本节是 v0.1 约定的追加，不改动已有条目；冲突处以本节为准。实现分两半并行：9.1–9.3 归 Host 侧，9.4 归界面侧，接口以本节为准，有疑义先问 lead。
+
+### 9.1 新路由
+
+| 方法 路径 | 入参 | 出参 |
+|---|---|---|
+| `POST /api/dsh-workflows/update-meta` | `{ cwd, name, scope?, meta: { description, whenToUse?, args? } }` | `{ ok, path, scope, warnings }` |
+| `POST /api/dsh-workflows/stop` | `{ runId }`（也接受运行记录自己的 `id`） | `{ ok, runId, interrupted: string[], failed: [{ childId, reason }], note? }` |
+
+- **update-meta**：读现有文件并解析，解析失败的文件拒绝改（`invalid_workflow`）。只重写头部块：新头部由 `meta` 渲染（渲染规则同 `save`：值含换行/控制字符必须加引号），`*/` 之后的脚本正文**逐字节不动**。`meta.description` 缺失或空白 → `bad_request`；`meta` 里出现不认识的顶层键 → `bad_request`；`args` 的校验和 warnings 语义照 §2 头部规则（default 与 type 不符时丢弃该 default 并进 `warnings`）。原子写；写完重新 parse 一遍校验，坏了恢复原内容并返回 `internal`。新逻辑放新模块 `lib/metaeditor.js`，routes 保持薄。
+- **stop**（已实现，形状以本条为准）：在 runs.json 里找 `status === 'running'` 的记录（先按 `runId` 字段、再按记录 `id`），找不到 → `not_found`；已结束 → `not_running`（409）。停止走两级：记录有 `jobId` 且 `jobs` 服务可用时先 `jobs.kill(jobId, sessionId, reason)`（`mode: 'job'`，响应带 `kill: 'requested'`）；kill 不可用或抛错时回落到时间线 childId 的 `interruptByUser(childId)`，失败回落 `interruptByParent(childId, sessionId, 'continuable')`（`mode: 'agents'`，逐个只试一次，失败进 `failed`）。kill 抛错回落时 `note` 带原因。**语义是「尽力停止」**：引擎随后自己结算，插件不改记录状态，等 `workflow/end`。时间线查不到且无 job 的 run 返回 `not_found`。`jobs`/`remote`/`remote.subagents` 都不在 → `unavailable`。
+- **update-meta 的 args 语义**：`meta` 里**省略 `args` 字段 = 保留文件里现有的参数表不动**；要清空参数必须显式传 `args: {}`。界面侧提交时永远显式带 `args`。
+- 错误码新增：`not_running`（409）。
+
+### 9.2 时间线落盘
+
+- §4 的内存策略不变（LRU 50、缓冲-认领、log 200 行）。在此之上，每次事件应用后把该 run 的时间线快照写入 `<DSH_HOME>/dsh-workflows/timelines/<runId>.json`（原子写，写盘防抖 ≤500ms；进程退出时尽力 flush 一次）。落盘失败只记日志，不影响内存时间线。
+- `GET /timeline` 先查内存，没有再读盘；两处都没有才是 `not_found`。`Timeline` 形状不变。
+- 清理：runs.json 淘汰记录（超 200 条）时同步删除对应时间线文件。
+
+### 9.3 新建流程改为「草稿 → 确认 → 保存」两段式
+
+- 新目录 `<项目根>/.dsh/workflow-drafts/`，首用时创建并写入 `.gitignore`（内容 `*`）。**没有任何东西自动删除草稿**。
+- §3.2 新建模板改为：① 脚本写成草稿文件 `<名字>.dwf.js` 放 workflow-drafts（命名规则同 §2，重名加 `-2`、`-3`）；② 用小样本试跑验证（同现在）；③ 向用户汇报：名字、每个参数的含义、草稿路径，并明确「确认没问题后运行 `/workflow save <名字>` 存为正式工作流」。**不再直接写进 `.dsh/workflows/`**。
+- §3.3 `save` 行为与落点不变。
+
+### 9.4 界面增补（§6 / §6.1 的追加）
+
+- **详情页**：说明、`whenToUse`、参数表可编辑（增删改行）；表单和磁盘不一致时出现「保存元数据 / 放弃更改」栏，提交 `update-meta` 成功后刷新详情；脚本区旁加「复制路径」；操作行加「在对话里修订」（`POST /create`，brief 用模板「请修订工作流「<名字>」（<绝对路径>）：」+ 用户在弹出的多行框里补充的话；global 工作流附一句「保存时保持 scope: "global"」）和「再次运行」（用该工作流最近一次记录的 `args` 预填运行对话框，没有记录就开空表单）。
+- **运行历史行**：加「再次运行」（预填该记录的 args）与「在对话里修订」（同上模板）。现有「打开会话」即「查看实例」。
+- **卡片（§6.1）**：头部在状态文字右侧加「停止」按钮（仅 `running` 且时间线给出了 childId 时显示；点击 `POST /stop`，进行中显示「停止中…」，之后状态灯随引擎结算变化）；结束态头部下加一行 figure「耗时 · 子代理数 · 阶段数」，拿不到的字段显示 `—`，绝不造 0；`completed` / `failed` 卡加「再次运行」「在对话里修订」两个次级入口（语义同上，args 取该 run 的记录）。**仍然不做「恢复运行」**。
+- 所有新文案进 client 内联词典，zh/en 一一对应（守卫测试会查）；样式仍只用 `--dsw-alias-*`。
+
+### 9.6 `import <绝对路径>` 命令（Host 侧）
+
+- **语法**：`/workflow import <路径>`；路径带空格用双引号，必须是绝对路径（相对路径 → `err.importPathAbsolute`）。其余输入不受影响。
+- **行为**：读该文件（≤4 MiB 上限；不存在/读不了/超限/头部缺失各有 error 文案：`import.fileMissing/fileUnreadable/tooLarge/badHeader`），识别两种头部标记：`/* zcode-workflow`（ZCode 原生）或 `/* dsh-workflow`（本插件），用现有 header 解析器提取 `description/whenToUse/args`；然后**照 §3.2 的新建模式交给当前会话的 Agent 移植**：`agent.followup(移植消息)`，命令立即返回「已交给 Agent」。**不做自动 TS→JS 转译**——类型检查、`interface`、泛型这些交给 Agent 处理，插件只负责把已解析的元数据和降级清单喂给它。
+- **移植消息模板**（zh/en，照命令当前语言选择，拿不到时按头部 description 是否含中文）必须包含：源文件绝对路径；解析出的头部 meta（JSON）；降级清单（照 `C:\Users\Administrator\.dsh\migrated-workflows\MIGRATIONS.md` §2.3 的既定策略）：`agent(名,{system})` → system 并入提示词前缀；`ask<T>()` → `{ schema }` 选项；`world.run` → 派一个只读核对子代理；`report({...})` → 收进返回值；`artifact.*` → 收进返回值并在汇报里说明；`hole/channel/future` → 说明无法对应，请重设计或删除；TS 语法（`interface`/`as const`/泛型）→ 改写成纯 JS。要求 Agent：**先写成草稿** `<项目根>/.dsh/workflow-drafts/<名字>.dwf.js`（kebab-case，重名加 `-2`；照 §9.3，不直接进正式目录），改完用小样本跑通，汇报名字、参数、降级了什么，并提示确认后 `/workflow save <名字>` 存为正式工作流。
+- **头部别名**：`lib/header.js` 的定位逻辑接受 `zcode-workflow` 作为 `dsh-workflow` 的同义标记（`HEADER_MARKERS`；解析规则完全一致），这样 Agent 移植时若直接抄原头部也能过解析；列表/运行不受影响。
+- **隐私**：模板里加一句「源文件若含个人信息，不要把原文贴进汇报」。
+- **导入的路径没有目录范围限制**（用户自己的命令，只做 stat、大小上限与头部解析，正文不执行）——已知取舍，记录在 HOST-NOTES。
+

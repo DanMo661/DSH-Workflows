@@ -19,7 +19,7 @@ const rows = () => env.qa('tbody tr', history());
 it('run history lists time, status, arguments and a session action for every record', async () => {
   await openDetail();
   assert.equal(env.text(history().querySelector('.dwf-sectionTitle')), '运行历史4');
-  assert.deepEqual(env.qa('thead th', history()).map((cell) => cell.textContent), ['时间', '状态', '参数', '会话']);
+  assert.deepEqual(env.qa('thead th', history()).map((cell) => cell.textContent), ['时间', '状态', '参数', '操作', '会话']);
   assert.equal(rows().length, 4);
   const [running, failed, completed, cancelled] = rows();
   assert.deepEqual(env.qa('.dwf-status', history()).map((badge) => [badge.textContent, badge.className]), [
@@ -181,7 +181,7 @@ it('relative time follows the UI language and the records order stays newest fir
   env.setLang('en');
   const english = env.qa('.dwf-runRelative', history()).map((node) => node.textContent);
   assert.match(english[0], /day ago$|days ago$|^just now$|hours? ago$|^yesterday$/);
-  assert.deepEqual(env.qa('thead th', history()).map((cell) => cell.textContent), ['Time', 'Status', 'Arguments', 'Session']);
+  assert.deepEqual(env.qa('thead th', history()).map((cell) => cell.textContent), ['Time', 'Status', 'Arguments', 'Actions', 'Session']);
   assert.deepEqual(env.qa('.dwf-status', history()).map((badge) => badge.textContent), ['Running', 'Failed', 'Completed', 'Stopped']);
   assert.equal(env.qa('.dwf-args', history())[2].textContent, 'no arguments');
 });
