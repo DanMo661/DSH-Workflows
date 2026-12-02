@@ -11,3 +11,6 @@ test/vendor/
 test/shots/
 test/profile-*/
 test/staging/out/
+
+# local handover notes: machine paths and personal context, never published
+HANDOVER.md
