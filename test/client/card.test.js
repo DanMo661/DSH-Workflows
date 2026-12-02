@@ -276,7 +276,7 @@ it('spliced into the current client.js, the section leaves the page whole and pa
   assert.ok(spliced.dictionaries[0] && 'card.run.label' in spliced.dictionaries[0].zh && 'title' in spliced.dictionaries[0].zh, 'the one registered dictionary carries the card and the page');
   assert.ok(spliced.css.includes('.dwf-rc{') && spliced.css.includes('.dwf-page{'), 'the one stylesheet carries the card and the page');
   assert.ok(!plain.css.includes('.dwf-rc{'), 'the stylesheet without the splice has no card rules');
-  assert.equal(globalThis.document.head.querySelector('style[data-plugin="dsh-workflows"]'), null, 'both applies cleaned up their style');
+  absent(globalThis.document.head.querySelector('style[data-plugin="dsh-workflows"]'), 'both applies cleaned up their style');
 });
 
 it('--replace swaps an earlier cut for the staged one and touches nothing else; replacing twice is the same file', () => {
@@ -604,7 +604,7 @@ it('an earlier entry that keeps the workflow-run seat makes the card stand back;
   const holder = { options: { key: 'workflow-run', priority: -2 }, component: () => null, inject: () => ({}) };
   // A smaller priority keeps the seat: ours would be registered but never drawn.
   env = createCardEnv({ module: withRegistry(mod(), () => [holder]), pollMs: POLL_MS });
-  assert.equal(env.entry(), null, 'ours is withdrawn');
+  absent(env.entry(), 'ours is withdrawn');
   assert.deepEqual(env.consoleMessages, ['warn: [dsh-workflows] conversation.chat.node/workflow-run is held by another entry; the workflow run card stands back']);
   await env.dispose();
   env = undefined;
@@ -880,7 +880,7 @@ it('the phase node is no control: clicking it changes nothing, and Escape only c
   assert.equal(nodes.length, 3);
   for (const node of nodes) {
     assert.equal(node.tagName, 'DIV', 'not a button');
-    assert.equal(node.closest('button'), null, 'and not inside one');
+    absent(node.closest('button'), 'and not inside one');
     assert.equal(node.hasAttribute('role'), false);
     assert.equal(node.hasAttribute('tabindex'), false);
     assert.equal(node.hasAttribute('aria-pressed'), false);
@@ -918,7 +918,7 @@ it('Stop is only ever in the tail of a running chip with a session; a failed or 
     ['running', true, true, false, 'running', false],
     ['running', false, false, false, 'running', false],
   ]);
-  assert.equal(env.q('.dwf-rc-stop').closest('.dwf-rc-chip'), null, 'the Stop button sits beside the chip button: stopping is not opening the detail');
+  absent(env.q('.dwf-rc-stop').closest('.dwf-rc-chip'), 'the Stop button sits beside the chip button: stopping is not opening the detail');
   assert.deepEqual(phaseRows(), [{ name: '实现改造', count: '2/4', status: 'failed' }], 'a failed member fails its phase whatever else it holds');
   assert.equal(env.text(env.q('.dwf-rc-counts')), '1 个阶段 · 2 个子智能体工作中');
   // The stylesheet shows Stop only while its chip is hovered (or the button is focused), where it
@@ -1389,29 +1389,50 @@ it('without a timeline (not_found) the figure row is all dashes, for completed, 
   }
 });
 
-it('Stop (the whole run) is in the header only while a running subagent has a session; it is not the chip Stop and needs no Remote service', async () => {
-  await open({ routes: { timeline: () => NOT_FOUND }, remote: 'missing' });
-  present(runStop(), 'on the node facts alone');
+it('Stop (the whole run) is in the header while the run is live and the Host has a timeline, whatever its subagents do; without a timeline (not_found) it is not offered', async () => {
+  await open({ remote: 'missing' });
+  present(runStop(), 'with a timeline: jobs.kill needs no subagent');
   assert.equal(runStop().closest('.dwf-rc-head') !== null, true);
-  assert.equal(runStop().textContent, '停止');
+  assert.equal(env.text(runStop()), '停止');
   assert.equal(env.qa('.dwf-rc-stop').length, 0, 'the header Stop is its own control, apart from the chip Stop it needs no service for');
   // Right of the status, ahead of the Script chip.
   const head = env.qa('.dwf-rc-head > *').map((child) => child.className.split(' ')[0]);
   assert.ok(head.indexOf('dwf-rc-status') < head.indexOf('dwf-rc-runstop') && head.indexOf('dwf-rc-runstop') < head.indexOf('dwf-rc-script'), head.join(' '));
-  // Clicking it does not fold the card.
-  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [{ ...member(3, '撰稿', undefined, 'running') }, member(1, '改动收集', 'child-1')] }] } } });
-  absent(runStop(), 'a running subagent without a session: the Host has nothing to interrupt');
-  // Every running subagent settled, the node still says running: nothing to stop.
-  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [member(3, '撰稿', 'child-3')] }] } } });
-  absent(runStop());
-  await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases: [{ key: 'k', phase: '撰写初稿', members: [member(3, '撰稿', 'child-3', 'running')] }] } } });
-  present(runStop(), 'back with a running subagent that has a session');
+  // A run that just started, sits between phases, or never calls agent(): still stoppable.
+  for (const phases of [[], [{ key: 'k', phase: '撰写初稿', members: [{ ...member(3, '撰稿', undefined, 'running') }] }], [{ key: 'k', phase: '撰写初稿', members: [member(3, '撰稿', 'child-3')] }]]) {
+    await env.setProps({ node: { ...NODE, data: { ...NODE.data, phases } } });
+    present(runStop(), 'no running subagent with a session: the job itself can still be killed');
+  }
+  // The Host has no timeline for this run (not_found): the route has nothing to act on.
+  env.setRoute('timeline', () => NOT_FOUND);
+  await env.unmount();
+  await env.mount({ node: NODE, sessionId: 'session-lost' });
+  absent(runStop(), 'no timeline, no Stop');
+  // The timeline is back on a later mount: so is the button.
+  env.setRoute('timeline', () => ({ json: TIMELINE }));
+  await env.unmount();
+  await env.mount({ node: NODE, sessionId: 'session-back' });
+  present(runStop());
   // An ended run never offers it.
   for (const status of ['completed', 'failed', 'cancelled', 'interrupted']) {
     await env.setProps({ node: { ...DONE, data: { ...DONE.data, status, phases: [{ key: 'k', phase: '校对', members: [member(4, '审校', 'child-4', status)] }] } } });
     absent(runStop(), status);
   }
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
+});
+
+it('a stop the Host answers with a note (no subagent was in flight) shows the note lightly and it dismisses itself', async () => {
+  await open({ routes: { timeline: () => ({ json: TIMELINE }), stop: () => ({ json: { ok: true, runId: RUN_ID, mode: 'job', kill: 'requested', interrupted: [], failed: [], note: 'no subagent was running; the job was killed' } }) } });
+  await env.click(runStop());
+  absent(runStop());
+  const note = env.q('.dwf-rc-note');
+  present(note, 'the note is said');
+  assert.equal(env.text(note), 'no subagent was running; the job was killed');
+  assert.equal(note.getAttribute('role'), 'status');
+  absent(env.q('.dwf-rc-alert'), 'nothing failed, so nothing is an alert');
+  // The note goes by itself; the status is the engine's to settle.
+  assert.ok(await env.waitFor(() => env.q('.dwf-rc-note') === null, { timeout: 7000 }), 'dismissed after the notice interval');
+  assert.equal(env.text(env.q('.dwf-rc-status')), '运行中');
 });
 
 it('Stop posts the run id, shows 停止中… while it waits, and the button leaves once the Host accepted', async () => {
@@ -1621,6 +1642,70 @@ it('在对话里修订 posts the template brief without the global sentence, and
   assert.match(env.text(env.q('.dwf-errorBoxText')), /^line 9: unexpected token/);
   absent(env.q('.dwf-rc-note'));
   assert.deepEqual(env.openCalls, []);
+});
+
+// ---- the splice tools on a CRLF checkout (no .gitattributes: a fresh clone may be CRLF) ----------
+
+const os = await import('node:os');
+const fs = await import('node:fs');
+const path = await import('node:path');
+const { spawnSync } = await import('node:child_process');
+const STAGING = path.join(import.meta.dirname, '..', 'staging');
+const crlf = (text) => text.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+// Runs a staging script; returns what it printed, or throws with its stderr.
+function runStaging(script, args, env = {}) {
+  const result = spawnSync(process.execPath, [path.join(STAGING, script), ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60000 });
+  if (result.status !== 0) throw new Error(script + ' failed: ' + result.stderr);
+  return result.stdout;
+}
+
+it('card-splice replaces the cut in a CRLF client.js byte for byte, and cuts a CRLF page that has none; the staging files may be CRLF too', () => {
+  const section = sectionSource();
+  const current = crlf(CLIENT_SOURCE);
+  assert.equal(SPLICE.splice(current, crlf(section), { replace: true }), current, 'already spliced: CRLF in, the same CRLF out');
+  const bare = crlf(SPLICE.unsplice(CLIENT_SOURCE));
+  assert.equal(SPLICE.unsplice(SPLICE.splice(bare, section)), bare, 'CRLF out of a CRLF page that never carried the card');
+  const cut = SPLICE.splice(bare, crlf(section));
+  assert.equal(cut, current, 'the same bytes as the repository file, line ending included');
+  assert.equal(SPLICE.splice(CLIENT_SOURCE, section, { replace: true }), CLIENT_SOURCE, 'and LF in, LF out, as before');
+  assert.ok(!/(?<!\r)\n/.test(cut) && !/\r(?!\n)/.test(cut), 'every line ends the one way');
+});
+
+it('the three staging tools (card, timeline, sidebar) work on a CRLF copy of client.js and keep its line endings', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dwf-crlf-'));
+  const section = sectionSource();
+  try {
+    const client = path.join(dir, 'client.js');
+    const out = path.join(dir, 'out.js');
+    // The card splice, as a command, on a CRLF copy that has no card yet (and one that has).
+    fs.writeFileSync(client, crlf(SPLICE.unsplice(CLIENT_SOURCE)));
+    runStaging('card-splice.cjs', [out], { DSH_WF_CLIENT: client });
+    const first = fs.readFileSync(out, 'utf8');
+    assert.equal(first, crlf(CLIENT_SOURCE), 'a first cut of a CRLF page is the repository file');
+    fs.writeFileSync(client, first);
+    runStaging('card-splice.cjs', [out, '--replace'], { DSH_WF_CLIENT: client });
+    assert.equal(fs.readFileSync(out, 'utf8'), first, 'replacing the cut changes nothing, not even a line ending');
+    // The timeline apply is idempotent: CRLF in, CRLF out, a change announced.
+    fs.writeFileSync(client, crlf(SPLICE.unsplice(CLIENT_SOURCE)));
+    runStaging('card-splice.cjs', [client, '--replace'], { DSH_WF_CLIENT: path.join(dir, 'client.js') });
+    assert.equal(fs.readFileSync(client, 'utf8'), crlf(CLIENT_SOURCE));
+    const applied = runStaging('timeline/apply-timeline.cjs', [client, path.join(dir, 'timeline.js')]);
+    assert.match(applied, /up to date|applied/);
+    const after = fs.readFileSync(path.join(dir, 'timeline.js'), 'utf8');
+    assert.ok(after === crlf(CLIENT_SOURCE) ? applied.includes('up to date') : applied.includes('applied'), 'a change is announced');
+    assert.ok(!/(?<!\r)\n/.test(after), 'the timeline apply keeps CRLF');
+    // The sidebar splice (a first-cut tool) gives the CRLF copy exactly what it gives the LF one.
+    fs.writeFileSync(client, crlf(SPLICE.unsplice(CLIENT_SOURCE)));
+    runStaging('sidebar/splice.cjs', [client, out, 'sidebar', path.join(STAGING, 'sidebar')]);
+    const sidebar = fs.readFileSync(out, 'utf8');
+    assert.ok(!/(?<!\r)\n/.test(sidebar), 'the sidebar splice keeps CRLF');
+    assert.ok(sidebar.includes('// sidebar'), 'the sidebar dictionary went in');
+    fs.writeFileSync(client, SPLICE.unsplice(CLIENT_SOURCE));
+    runStaging('sidebar/splice.cjs', [client, path.join(dir, 'lf.js'), 'sidebar', path.join(STAGING, 'sidebar')]);
+    assert.equal(sidebar.replace(/\r\n/g, '\n'), fs.readFileSync(path.join(dir, 'lf.js'), 'utf8'), 'CRLF and LF pages get the same splice');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 after(() => { /* the module cache is process-wide and garbage-collected with the process */ });

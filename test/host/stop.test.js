@@ -173,14 +173,19 @@ test('stop: unknown runs, ended runs and missing services are told apart', async
   for (const runId of ['run-old', 'run_old']) {
     await assert.rejects(stopRun({ ...h.deps(), runId }), (error) => error.code === 'not_running' && error.message === zh('err.notRunning', { name: 'old' }))
   }
-  // Running, but no subagent service: unavailable (503).
+  // Running, the job kill fails, no subagent service: unavailable (503) naming the kill failure.
   h.services.jobs = { kill: () => { throw new Error('no job') } }
-  await assert.rejects(stopRun(h.deps()), (error) => error.code === 'unavailable' && error.message === zh('err.stopUnavailable'))
+  await assert.rejects(stopRun(h.deps()), (error) => error.code === 'unavailable' && error.message === zh('err.stopKillFailed', { message: 'no job' }))
   h.services.remote = {}
   await assert.rejects(stopRun(h.deps()), (error) => error.code === 'unavailable')
-  // Running, service there, but the timeline is gone (after a restart): not_found.
+  // Service there, but the timeline is gone (after a restart): the failed kill is still what is reported.
   h.services.remote = { subagents: {} }
+  await assert.rejects(stopRun(h.deps()), (error) => error.code === 'unavailable' && error.message === zh('err.stopKillFailed', { message: 'no job' }))
+  // Without a failed kill (no jobs service) the plain answers: not_found for a gone timeline, unavailable for no service.
+  delete h.services.jobs
   await assert.rejects(stopRun(h.deps()), (error) => error.code === 'not_found' && error.message === zh('err.timelineMissing'))
+  h.services.remote = {}
+  await assert.rejects(stopRun(h.deps()), (error) => error.code === 'unavailable' && error.message === zh('err.stopUnavailable'))
   // A timeline kept on disk from before a restart is read instead.
   h.timeline.read = (runId) => (runId === 'run-1' ? { runId, agents: [{ seq: 1, label: 'a', childId: 'child-disk', status: 'running' }], phases: [], log: [] } : undefined)
   const face = subagents()

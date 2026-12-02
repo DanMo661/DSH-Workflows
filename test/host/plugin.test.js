@@ -340,7 +340,7 @@ test('plugin: routes - health, list, get, runs', async (t) => {
   const global = await h.route('get', { query: `?cwd=${encodeURIComponent(h.project)}&name=audit&scope=global` })
   assert.equal(global.body.scope, 'global')
   assert.equal(global.body.shadowed, true)
-  assert.deepEqual(await h.route('get', { query: `?cwd=${encodeURIComponent(h.project)}&name=audit&scope=other` }), { status: 400, body: { error: { code: 'bad_request', message: '请求不合法：scope must be project or global' } } })
+  assert.deepEqual(await h.route('get', { query: `?cwd=${encodeURIComponent(h.project)}&name=audit&scope=other` }), { status: 400, body: { error: { code: 'bad_request', message: zh('err.badRequest', { message: zh('err.scopeValue') }) } } })
   assert.deepEqual(await h.route('get', { query: `?cwd=${encodeURIComponent(h.project)}&name=Upper` }), { status: 400, body: { error: { code: 'invalid_name', message: zh('err.nameInvalid', { name: 'Upper' }) } } })
   // A cwd that is relative, missing, or not an existing directory is refused before anything is read.
   const aFile = path.join(h.tmp, 'afile')
@@ -527,7 +527,7 @@ test('plugin: routes - an optional scope narrows run and delete, so a shadowed g
   for (const scope of ['nope', 'Global', 5, true, ['global']]) {
     const bad = await h.route('run', { body: { cwd: h.project, name: 'audit', args: { focus: 'x' }, scope } })
     assert.equal(bad.status, 400, String(scope))
-    assert.deepEqual(bad.body, { error: { code: 'bad_request', message: '请求不合法：scope must be project or global' } })
+    assert.deepEqual(bad.body, { error: { code: 'bad_request', message: zh('err.badRequest', { message: zh('err.scopeValue') }) } })
   }
   assert.equal(h.runs.list().length, 4)
   assert.equal((await h.route('get', { query: `?cwd=${encodeURIComponent(h.project)}&name=audit&scope=` })).body.scope, 'project')
@@ -541,7 +541,7 @@ test('plugin: routes - an optional scope narrows run and delete, so a shadowed g
   assert.deepEqual(missDelete, { status: 404, body: { error: { code: 'not_found', message: '找不到工作流「deploy」。' } } })
   assert.equal(fs.existsSync(path.join(h.env.DSH_HOME, 'workflows', 'deploy.dwf.js')), true)
   const badDelete = await h.route('delete', { body: { cwd: h.project, name: 'audit', scope: 'both' } })
-  assert.deepEqual(badDelete, { status: 400, body: { error: { code: 'bad_request', message: '请求不合法：scope must be project or global' } } })
+  assert.deepEqual(badDelete, { status: 400, body: { error: { code: 'bad_request', message: zh('err.badRequest', { message: zh('err.scopeValue') }) } } })
   assert.equal(fs.existsSync(projectFile), true)
   // Without a scope the project copy goes first, as before.
   const deletedProject = await h.route('delete', { body: { cwd: h.project, name: 'audit' } })

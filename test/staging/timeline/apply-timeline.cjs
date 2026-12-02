@@ -18,13 +18,16 @@ if (!clientPath || !outPath) {
   console.error('usage: node apply-timeline.cjs <client.js> <out.js>');
   process.exit(2);
 }
-const stagingDir = path.join(__dirname, '..', 'staging');
+// The staging files sit in this script's own folder (test/staging); nothing depends on line endings.
 const read = (file) => fs.readFileSync(file, 'utf8');
+// Line endings: a CRLF client.js (a checkout without .gitattributes) is split on either ending and
+// joined back in its own; the staging files may be CRLF as well.
 const split = (text) => text.replace(/\r?\n$/, '').split(/\r?\n/);
 // Dictionary lines in the file's own style: single quotes; the en block spells every
 // non-ASCII character as an escape, the zh block keeps its characters.
 const jsString = (value, locale) => "'" + value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
   .replace(locale === 'en' ? /[\u0080-\uffff]/g : /$^/g, (char) => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')) + "'";
+const stagingDir = __dirname;
 const sectionLines = split(read(path.join(stagingDir, 'timeline-section.js')));
 const cssLines = split(read(path.join(stagingDir, 'timeline.css')).trim());
 const dicts = {

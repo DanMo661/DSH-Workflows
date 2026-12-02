@@ -9,6 +9,8 @@ import { RunStore } from '../../lib/runs.js'
 import { createStore } from '../../lib/store.js'
 
 const T0 = Date.UTC(2026, 11, 2, 0, 0, 0)
+/** A complete `Timeline` of one run; `read` refuses anything of a lesser shape. */
+const tl = (runId) => ({ runId, name: 'review', status: 'running', startedAt: new Date(T0).toISOString(), phases: [], agents: [], log: [] })
 const info = (id, name = 'review') => ({ id, meta: { name } })
 
 /** Fake timers that record their delay; `fire()` runs and empties the queue. */
@@ -86,11 +88,11 @@ test('timeline-store: read falls back to disk, remove deletes, unknown and unsaf
   assert.equal(h.persister.schedule('../x', {}), undefined)
   assert.equal(h.persister.writeNow('../x', {}), false)
   // remove: an existing file goes, a missing one is not an error, a pending write is dropped.
-  h.persister.writeNow('run-1', { runId: 'run-1', log: [] })
+  h.persister.writeNow('run-1', tl('run-1'))
   assert.equal(h.persister.remove('run-1'), true)
   assert.equal(fs.existsSync(h.file('run-1')), false)
   assert.equal(h.persister.remove('run-1'), false)
-  h.persister.schedule('run-2', { runId: 'run-2', log: [] })
+  h.persister.schedule('run-2', tl('run-2'))
   h.persister.remove('run-2')
   h.timers.fire()
   assert.equal(fs.existsSync(h.file('run-2')), false)
@@ -159,8 +161,8 @@ test('timeline-store: evicting a run record removes its timeline file; other fil
   const runs = new RunStore({ dir: store.dataDir, max: 2, retryDelays: [60_000], onEvict: (records) => { evicted.push(records.map((record) => record.id)); for (const record of records) if (record.runId !== undefined) persister.remove(String(record.runId)) } })
   t.after(async () => { await runs.flush(); runs.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
   const record = (n) => ({ id: `run_${n}`, runId: `engine-${n}`, name: 'n', scope: 'project', args: {}, sessionId: 's', cwd: 'c', startedAt: new Date(T0 + n * 1000).toISOString(), status: 'completed' })
-  persister.writeNow('engine-0', { runId: 'engine-0', log: [] })
-  persister.writeNow('engine-1', { runId: 'engine-1', log: [] })
+  persister.writeNow('engine-0', tl('engine-0'))
+  persister.writeNow('engine-1', tl('engine-1'))
   runs.start(record(0))
   assert.deepEqual(evicted, [])
   runs.start(record(1))

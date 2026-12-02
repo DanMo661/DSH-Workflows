@@ -62,6 +62,11 @@ const APPLY_CALL = [
 
 const indent = (text, prefix) => text.split('\n').map((line) => (line.trim() ? prefix + line.replace(/^ {6}/, '') : line)).join('\n');
 const occurrences = (source, text) => source.split(text).length - 1;
+// Line endings: a checkout with CRLF (no .gitattributes) splices as one with LF does. Every cut
+// is made on the text as LF and the result is given back in the line ending it came with, so a
+// CRLF client.js comes out byte-identical when it already carries the cut.
+const toLf = (text) => text.replace(/\r\n/g, '\n');
+const withEol = (text, crlf) => (crlf ? text.replace(/\n/g, '\r\n') : text);
 const oneOf = (source, text, label) => {
   const count = occurrences(source, text);
   if (count !== 1) throw new Error(label + ' is in client.js ' + count + ' times, expected exactly once: ' + text.trim());
@@ -113,7 +118,8 @@ function blockLines(lines, head, tail, label) {
  * marker or anchor. Throws when one of them is not where it belongs; nothing else is touched.
  */
 function unsplice(client) {
-  let out = client;
+  const crlf = client.includes('\r\n');
+  let out = toLf(client);
   // 3. the section, from its opening marker to its closing one, and the blank line splice() leaves after it.
   const lines = out.split('\n');
   const section = blockLines(lines, '// ' + MARKER, '// ' + END_MARKER, 'card section');
@@ -151,7 +157,7 @@ function unsplice(client) {
   out = book.join('\n');
   // 4. the one call in apply().
   oneOf(out, APPLY_CALL, 'the run card call in apply()');
-  return out.replace(APPLY_CALL, () => '');
+  return withEol(out.replace(APPLY_CALL, () => ''), crlf);
 }
 
 /** What a spliced client.js must hold: throws with the reason when it does not. */
@@ -186,6 +192,9 @@ function check(client) {
  * its own check. With `replace`, an earlier cut is lifted out first (see unsplice()).
  */
 function splice(client, section, { replace = false } = {}) {
+  const crlf = client.includes('\r\n');
+  client = toLf(client);
+  section = toLf(section);
   if (client.includes(MARKER)) {
     if (!replace) throw new Error('client.js already carries the card section (' + MARKER + '); pass --replace to swap it for the staged one');
     client = unsplice(client);
@@ -200,10 +209,10 @@ function splice(client, section, { replace = false } = {}) {
   check(out);
   // Nothing ships that does not parse.
   new vm.Script(out, { filename: 'client.js (spliced)' });
-  return out;
+  return withEol(out, crlf);
 }
 
-module.exports = { splice, unsplice, check, parts, ANCHORS, MARKER, END_MARKER, CLIENT };
+module.exports = { splice, unsplice, check, parts, ANCHORS, MARKER, END_MARKER, CLIENT, toLf };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

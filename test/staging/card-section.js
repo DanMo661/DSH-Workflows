@@ -34,8 +34,8 @@
 //   - the timeline's phase keys are `phase-N` and never equal the node's `value:<n>:<title>`,
 //     so phases are joined by title, and members without a phase share one bucket.
 //
-// CONTRACT §9.4 adds: a Stop for the whole run in the header (POST /stop, shown only while a running
-// subagent has a session), a figure row under the header once the run ended (duration, subagents,
+// CONTRACT §9.4 adds: a Stop for the whole run in the header (POST /stop, shown while the run is
+// live and the Host has a timeline for it: jobs.kill needs no subagent), a figure row under the header once the run ended (duration, subagents,
 // phases; a dash for whatever the timeline does not say), and, for a completed or failed run whose
 // saved workflow and record are both found, 再次运行 / 在对话里修订, which open the page's own
 // RunDialog / ReviseDialog and jump to the new Session the way the page's jumpTo does.
@@ -975,7 +975,11 @@
           noteStatus.current = run.status;
           setRunNote(null);
         }, [run.status]);
-        const runStoppable = running && members.some((member) => member.status === 'running' && member.childId);
+        // Stop is offered while the run is live and the Host has a timeline for it (CONTRACT §9.4):
+        // the first level, jobs.kill, needs no subagent, so a run that just started, sits between
+        // phases, or never calls agent() can be stopped all the same. A run the Host lost the
+        // timeline of (not_found) has nothing the route could act on.
+        const runStoppable = running && !missing.current;
         const stopRun = useCallback(async () => {
           setRunStopping(true);
           let result = null;
@@ -993,8 +997,11 @@
           }
           stopAsked.current = true;
           // Best effort (CONTRACT §9.1): the engine settles the run; the poll shows it. A subagent
-          // the Host could not interrupt is said here.
+          // the Host could not interrupt is said here; so is a note from the Host (no subagent was
+          // in flight, the job alone was killed).
+          const note = cardText(result.note).trim();
           if (Array.isArray(result.failed) && result.failed.length) setRunNote({ tone: 'warn', text: t('card.run.stopPartial') });
+          else if (note) setRunNote({ tone: 'ok', text: note });
           retry();
         }, [runId, retry, t]);
         // After a successful start the Host opened a Session: say so, then go there.
@@ -1106,8 +1113,8 @@
             h('span', { className: 'dwf-rc-status' }, cardStatusLabel(run.status, t)),
             h('span', { className: 'dwf-rc-name', title: run.name }, run.name),
             h('span', { className: 'dwf-rc-counts' }, cardCounts(run, t)),
-            // Stop the whole run: only while it runs and a running subagent has a session to
-            // interrupt, and not once the Host accepted a stop.
+            // Stop the whole run: while it runs and the Host has its timeline, and not once the
+            // Host accepted a stop.
             runStoppable && !stopAsked.current
               ? h('button', {
                 type: 'button', className: 'dwf-rc-runstop', 'aria-busy': runStopping, disabled: runStopping,
