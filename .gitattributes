@@ -1,0 +1,14 @@
+# Normalize line endings in the repository: always LF in the repo and in
+# working copies, so the splice tools' byte-exact section checks hold on any
+# machine regardless of core.autocrlf.
+* text=auto eol=lf
+
+# Windows scripts that genuinely need CRLF keep it.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaries are never touched.
+*.png binary
+*.ico binary
+*.woff binary
+*.woff2 binary
