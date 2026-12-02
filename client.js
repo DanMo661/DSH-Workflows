@@ -212,7 +212,7 @@
       'timeline.loading': 'Loading timeline\u2026',
       'timeline.error': 'Failed to load the timeline',
       'timeline.missing': 'This run has no timeline data',
-      'timeline.missing.hint': 'Timelines live in memory only and are gone after the plugin restarts.',
+      'timeline.missing.hint': 'No timeline was recorded for this run: the Agent started it on its own, the run record has been dropped (more than 200 runs ago), or it predates timelines being saved.',
       'timeline.started': 'Started',
       'timeline.duration': 'Duration',
       'timeline.runningFor': 'Running for {duration}',
@@ -448,7 +448,7 @@
       'timeline.loading': '正在加载时间线…',
       'timeline.error': '时间线加载失败',
       'timeline.missing': '这次运行没有时间线数据',
-      'timeline.missing.hint': '时间线只保存在服务的内存里，插件重启后就没有了。',
+      'timeline.missing.hint': '这次运行没有留下时间线：它是 Agent 自己发起的、运行记录已被淘汰（超过 200 条）或早于时间线落盘的版本。',
       'timeline.started': '开始时间',
       'timeline.duration': '耗时',
       'timeline.runningFor': '已运行 {duration}',
@@ -965,7 +965,7 @@ select.dwf-input{cursor:pointer}
         updateMeta: (cwd, name, scope, meta) => call('update-meta', { body: { cwd, name, ...(scope ? { scope } : {}), meta } }).then(shape),
         // Best-effort stop of a whole run (CONTRACT §9.1): the engine settles it afterwards.
         stop: (runId) => call('stop', { body: { runId } }).then(shape),
-        // The live timeline lives in the Host's memory only: an unknown run answers not_found.
+        // Timelines are kept in the Host (memory, backed by disk since v0.4): a run it never saw answers not_found.
         timeline: (runId, signal) => call('timeline', { query: { runId }, signal }).then(shape),
       };
 
@@ -3814,8 +3814,9 @@ select.dwf-input{cursor:pointer}
         const status = timeline ? timeline.status : 'idle';
         const error = timeline ? timeline.error : undefined;
         const retry = timeline ? timeline.retry : undefined;
-        // The Host keeps timelines in memory only: a run from before its last restart answers
-        // 404 not_found. That is an empty state, not a failure, so there is nothing to retry.
+        // The Host keeps no timeline for this run (not started by the plugin, or its record was
+        // dropped): it answers 404 not_found. That is an empty state, not a failure, so there is
+        // nothing to retry.
         const missing = !data && status === 'error' && Boolean(error) && (error.status === 404 || error.code === 'not_found');
         const name = (run && run.name) || (data && data.name) || '';
         const close = () => {

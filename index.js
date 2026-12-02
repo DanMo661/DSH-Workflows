@@ -51,6 +51,8 @@ export function apply(ctx) {
   })
   // Runs whose owning process is gone can never settle: mark them failed; this process's own keep running.
   runs.load()
+  // An unreadable runs.json was moved aside, so no record explains the timeline files any more: sweep them.
+  if (runs.quarantined) warn(ctx, `runs.json was quarantined; ${persister.sweep([])} timeline file(s) removed as orphans`)
 
   // Every workflow run in the process reports these six events, the model's own included.
   // `end` settles the run record; all of them build the timeline of the runs the plugin started.

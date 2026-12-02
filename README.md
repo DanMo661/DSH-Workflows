@@ -84,7 +84,7 @@ const report = await agent(`只审查这个问题：${args.focus}，列出发现
 return { report }
 ```
 
-- 存放位置：项目级 `<项目>/.dsh/workflows/`，全局 `~/.dsh/workflows/`。同名时项目级优先。
+- 存放位置：项目级 `<项目>/.dsh/workflows/`，全局 `<DSH_HOME>/workflows/`（默认 `~/.dsh`，可用 `DSH_HOME` 改）。同名时项目级优先。运行记录和时间线写在 `<DSH_HOME>/dsh-workflows/`；项目不在 git 仓库里时，草稿放 `<DSH_HOME>/workflow-drafts/`。
 - 脚本能用的只有 `agent`、`parallel`、`pipeline`、`phase`、`log`、`args`，和 DSH 自带的工作流工具一样。
 - 参数类型：`string`、`number`、`boolean`、`json`，可以设必填和默认值。
 
@@ -113,6 +113,8 @@ dsh plugin --profile desktop add github:DanMo661/DSH-Workflows
 - 新建需要 Agent 有写文件的权限，仅可查看模式下写不了。
 - 导入 ZCode 工作流不是自动转译：由 Agent 在对话里移植。ZCode 特有的写法（`system` 提示词、`world.run`、`artifact`、`hole` 等）会降级成 DSH 的等价做法，没有对应的会请你重新设计。
 - 运行消耗模型额度：每个子智能体各算各的，跑完还有一轮汇报。
+- 「停止」尽力而为：优先取消后台任务，必要时中断在跑的子智能体；已完成的子智能体结果保留，这次运行随后结算为失败或停止。需要 DSH 的后台任务/子智能体服务在位。
+- `/workflow save <名字>` 优先从本会话最近的试跑取脚本；取不到时回落读项目草稿目录里的同名草稿。
 - 不支持失败后续跑（断点恢复），所以卡片上没有「恢复运行」。要修订就在对话里让 Agent 改，改完另存或再跑一遍，已经完成的步骤不会自动复用。也不支持定时触发。
 - 「工作流」页签和侧栏改名是在官方页面上做的界面集成。DSH 以后改了页面结构，会自动退回一个独立的侧栏入口，功能不受影响。
 

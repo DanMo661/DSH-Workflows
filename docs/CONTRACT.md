@@ -57,7 +57,7 @@ return { summary: report }
 | 输入 | 行为 |
 |---|---|
 | 空 | 列出工作流，项目在前全局在后，每个带一句话说明，末尾附用法 |
-| `list` | 同上 |
+| `list` | 同上。子命令匹配**不分大小写**（`LIST`/`Save` 同效）；run 名仍精确匹配，且名字规则只许小写，所以 `Review k=v` 这类大写名会得到明确的 `invalid_name` 而不是被当成新建 |
 | `run <名字> [参数=值 …]` | 在当前会话运行已保存的工作流 |
 | `<名字> [参数=值 …]` | 第一个 token 是已保存的名字，且其余 token 都能解析成合法参数时，等于 `run` |
 | `<像名字的词> [参数=值 …]` | 第一个 token 像名字、其余都像参数，但没有这个工作流：返回 error，说没找到，并提示怎么新建。**不**当成新建，免得打错一个字母就起一轮写工作流 |
@@ -84,7 +84,7 @@ return { summary: report }
 备用的保存方式。优先级从高到低：
 
 1. 能从会话日志读到本会话最近一次 `workflow` 工具调用的 `arguments`（含 `script`、`meta`、`args`），且对应运行是成功结束的，就把它写成文件。头部的 `args` 声明从调用时的 `args` 示例值推断类型。
-2. **v0.4 回落（§9.3 配套）**：会话里读不到时，找项目草稿目录里的 `<名字>.dwf.js`——草稿自带完整头部，meta 和脚本原样采用（不再从示例值推断）。这样换了个会话也能把草稿转正。
+2. **v0.4 回落（§9.3 配套）**：会话里读不到时，找项目草稿目录里的 `<名字>.dwf.js`——草稿自带完整头部，meta 和脚本原样采用（不再从示例值推断）。这样换了个会话也能把草稿转正。保存前照 §2 的名字规则做**盘上精确大小写核对**：目标目录里已有仅大小写不同的文件（如 `Zeta.dwf.js` vs `zeta`）按 `exists` 拒绝，不许无 `--force` 覆盖。
 3. 两处都读不到就返回 error，text 说明「没能取到脚本，请让 Agent 直接写文件」。
 
 存到项目目录。已存在同名时拒绝，除非命令里带 `--force`，拒绝时的提示要说清怎么覆盖。走第 1 条时推断出的参数声明一律 `required: true`。存完再解析一遍校验，存出来是坏的按 error 返回，不能报成功。渲染头部时，值里含换行或控制字符的必须加引号；值里含 `*/` 的直接报错（块注释无法转义，见 §9.1）。
@@ -305,8 +305,8 @@ Host 侧动手前或动手中，按交接文档 2.3「隔离实验怎么做的�
 | `POST /api/dsh-workflows/update-meta` | `{ cwd, name, scope?, meta: { description, whenToUse?, args? } }` | `{ ok, path, scope, warnings }` |
 | `POST /api/dsh-workflows/stop` | `{ runId }`（也接受运行记录自己的 `id`） | `{ ok, runId, interrupted: string[], failed: [{ childId, reason }], note? }` |
 
-- **update-meta**：读现有文件并解析，解析失败的文件拒绝改（`invalid_workflow`）。只重写头部块：新头部由 `meta` 渲染（渲染规则同 `save`：值含换行/控制字符必须加引号），`*/` 之后的脚本正文**逐字节不动**。校验前置（都是 400 `bad_request`，不能落到 500）：`meta.description` 缺失/空白/超过 4096 字符；`description`、`whenToUse`、字符串型 `default` 里出现 `*/`（块注释无法转义）；`meta` 里出现不认识的顶层键。`whenToUse: null` 视为清空（与 `""` 等价），不报错。`args` 的校验和 warnings 语义照 §2 头部规则（default 与 type 不符时丢弃该 default 并进 `warnings`）。**保真语义（v0.4.1 起）**：`meta` 未提及的顶层未知键（如 `version: 3`）原样保留；省略 `args` 时保留文件里现有的参数表（含参数上的未知字段）；`args` 显式给出时，参数上未在请求里出现的未知字段丢弃并逐条进 `warnings`；文件原标记是 `/* zcode-workflow` 时改写后仍是 `zcode-workflow`；文件正文是 CRLF 时新头部也用 CRLF。原子写；写完重新 parse 一遍校验，坏了恢复原内容并返回 `internal`。新逻辑放新模块 `lib/metaeditor.js`，routes 保持薄。
-- **stop**（已实现，形状以本条为准）：在 runs.json 里找 `status === 'running'` 的记录（先按 `runId` 字段、再按记录 `id`），找不到 → `not_found`；已结束 → `not_running`（409）。停止走两级：记录有 `jobId` 且 `jobs` 服务可用时先 `jobs.kill(jobId, sessionId, reason)`（`mode: 'job'`，响应带 `kill: 'requested'`）；kill 不可用或抛错时回落到时间线 childId 的 `interruptByUser(childId)`，失败回落 `interruptByParent(childId, sessionId, 'continuable')`（`mode: 'agents'`，逐个只试一次，失败进 `failed`；**注意 `interruptByParent` 未在 DSH 源码中证实存在，调用失败自然进 `failed`，不算错误**）。kill 抛错回落时 `note` 带原因。kill 抛错且时间线也不可用时 → `unavailable`，`message` 带 kill 失败原因（不许吞成 `not_found`）。**语义是「尽力停止」**：引擎随后自己结算，插件不改记录状态，等 `workflow/end`。时间线查不到且无 job 的 run 返回 `not_found`。`jobs`/`remote`/`remote.subagents` 都不在 → `unavailable`。
+- **update-meta**：读现有文件并解析，解析失败的文件拒绝改（`invalid_workflow`）。只重写头部块：新头部由 `meta` 渲染（渲染规则同 `save`：值含换行/控制字符必须加引号），`*/` 之后的脚本正文**逐字节不动**。校验前置（都是 400 `bad_request`，不能落到 500）：`meta.description` 缺失/空白/渲染成单行后超长；`whenToUse`、参数 `description`、字符串型 `default` 同样按单行上限校验；值先 trim 再量，各字段按渲染后的整行（含 `description: ` 等前缀）算出实际允许的值长（description 4083、whenToUse 4084、参数说明 4079 一类），报错给出该字段自己的上限；`description`、`whenToUse`、字符串型 `default` 里出现 `*/`（块注释无法转义）；头部总量或参数数超出 §2 的防护上限；`meta` 里出现不认识的顶层键。`whenToUse: null` 视为清空（与 `""` 等价），**省略 `whenToUse` 同样视为清空**（与 `args` 的「省略=保留」刻意不同：description 是必填项永远显式给，whenToUse/args 的语义以本条为准）。`args` 的校验和 warnings 语义照 §2 头部规则（default 与 type 不符时丢弃该 default 并进 `warnings`）。**保真语义（v0.4.1 起）**：`meta` 未提及的顶层未知键（如 `version: 3`）原样保留；省略 `args` 时保留文件里现有的参数表（含参数上的未知字段）；`args` 显式给出时，参数上未在请求里出现的未知字段丢弃并逐条进 `warnings`；文件原标记是 `/* zcode-workflow` 时改写后仍是 `zcode-workflow`；文件正文是 CRLF 时新头部也用 CRLF。原子写；写完重新 parse 一遍校验，坏了恢复原内容并返回 `internal`。新逻辑放新模块 `lib/metaeditor.js`，routes 保持薄。
+- **stop**（已实现，形状以本条为准）：在 runs.json 里找 `status === 'running'` 的记录（先按 `runId` 字段、再按记录 `id`），找不到 → `not_found`；已结束 → `not_running`（409）。停止走两级：记录有 `jobId` 且 `jobs` 服务可用时先 `await jobs.kill(jobId, sessionId, reason)`（**必须 await**——kill 若是异步函数，不 await 会把抛错吞成假成功，`kill` 字段固定 `'requested'`；`mode: 'job'`）；kill 不可用或抛错时回落到时间线 childId 的 `interruptByUser(childId)`，失败回落 `interruptByParent(childId, sessionId, 'continuable')`（`mode: 'agents'`，逐个只试一次，失败进 `failed`；**注意 `interruptByParent` 未在 DSH 源码中证实存在，调用失败自然进 `failed`，不算错误**）。kill 抛错回落时 `note` 带原因。kill 抛错且时间线也不可用时 → `unavailable`，`message` 带 kill 失败原因（不许吞成 `not_found`）。**语义是「尽力停止」**：引擎随后自己结算，插件不改记录状态，等 `workflow/end`。时间线查不到且无 job 的 run 返回 `not_found`。`jobs`/`remote`/`remote.subagents` 都不在 → `unavailable`。
 - **update-meta 的 args 语义**：`meta` 里**省略 `args` 字段 = 保留文件里现有的参数表不动**；要清空参数必须显式传 `args: {}`。界面侧提交时永远显式带 `args`。
 - 错误码新增：`not_running`（409）。
 
@@ -315,6 +315,7 @@ Host 侧动手前或动手中，按交接文档 2.3「隔离实验怎么做的�
 - §4 的内存策略不变（LRU 50、缓冲-认领、log 200 行）。在此之上，每次事件应用后把该 run 的时间线快照写入 `<DSH_HOME>/dsh-workflows/timelines/<runId>.json`（原子写，写盘防抖 ≤500ms；进程退出时尽力 flush 一次）。落盘失败只记日志，不影响内存时间线。
 - `GET /timeline` 先查内存，没有再读盘；两处都没有才是 `not_found`。`Timeline` 形状不变。
 - **读盘要校验形状**：`phases`/`agents` 必须是数组、`runId` 与查询一致；不符合（手写的坏文件、`phases: "oops"` 这类）一律当作没有这条时间线，返回 `not_found`——不许让畸形文件把 `/timeline`、`/stop` 炸成 500。
+- **防孤儿**：LRU 淘汰一条还在 `running` 的时间线时，先写一次终版快照（status `cancelled`、endedAt 兜底），不留挂着的 running；插件挂载、runs.json 读完后，清扫 timelines 目录里没有对应记录的文件（含 runs.json 被隔离成 `.corrupt` 的场景）。
 - 清理：runs.json 淘汰记录（超 200 条）时同步删除对应时间线文件。
 
 ### 9.3 新建流程改为「草稿 → 确认 → 保存」两段式

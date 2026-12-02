@@ -210,7 +210,7 @@ it('a run the Host has no timeline for says so, and the way back stays', async (
   const state = pane.querySelector('.dwf-state');
   assert.equal(state.querySelector('.dwf-stateBody').getAttribute('role'), 'status', 'an empty state, not an alert');
   assert.equal(env.text(state.querySelector('.dwf-stateTitle')), '这次运行没有时间线数据');
-  assert.equal(env.text(state.querySelector('p')), '时间线只保存在服务的内存里，插件重启后就没有了。');
+  assert.equal(env.text(state.querySelector('p')), '这次运行没有留下时间线：它是 Agent 自己发起的、运行记录已被淘汰（超过 200 条）或早于时间线落盘的版本。');
   assert.equal(pane.querySelector('[role="alert"]'), null, 'nothing failed, so nothing to retry');
   assert.equal(env.button('重试', pane), undefined);
   assert.equal(pane.querySelector('.dwf-detailBar .dwf-status'), null, 'no status without an answer');

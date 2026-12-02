@@ -4,7 +4,7 @@
   "timeline.loading": "Loading timeline…",
   "timeline.error": "Failed to load the timeline",
   "timeline.missing": "This run has no timeline data",
-  "timeline.missing.hint": "Timelines live in memory only and are gone after the plugin restarts.",
+  "timeline.missing.hint": "No timeline was recorded for this run: the Agent started it on its own, the run record has been dropped (more than 200 runs ago), or it predates timelines being saved.",
   "timeline.started": "Started",
   "timeline.duration": "Duration",
   "timeline.runningFor": "Running for {duration}",

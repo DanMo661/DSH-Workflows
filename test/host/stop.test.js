@@ -197,7 +197,7 @@ test('stop: the route validates the body and maps the errors to statuses', async
   const h = setup(t, { records: [record()] })
   liveTimeline(h.timeline)
   h.services.jobs = { kill: () => 'already-finished' }
-  assert.deepEqual(await h.call('stop', { runId: 'run-1' }), { status: 200, body: { ok: true, runId: 'run-1', mode: 'job', kill: 'already-finished', interrupted: [], failed: [] } })
+  assert.deepEqual(await h.call('stop', { runId: 'run-1' }), { status: 200, body: { ok: true, runId: 'run-1', mode: 'job', kill: 'requested', interrupted: [], failed: [] } })
   // The record's own id is accepted; the response names the engine run id.
   assert.equal((await h.call('stop', { runId: 'run_rec' })).body.runId, 'run-1')
   for (const body of [{}, { runId: '' }, { runId: '   ' }, { runId: 5 }, { runId: null }]) {

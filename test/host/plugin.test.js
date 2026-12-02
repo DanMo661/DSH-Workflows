@@ -237,7 +237,7 @@ test('plugin: delete and save, including the overwrite guard', async (t) => {
   assert.deepEqual(await h.command('save demo extra'), { kind: 'error', text: '用法：/workflow save <名字> [--force]' })
 
   // save: nothing successful in the log yet
-  assert.deepEqual(await h.command('save demo'), { kind: 'error', text: '没能从会话记录里取到脚本，请让 Agent 直接写文件。' })
+  assert.deepEqual(await h.command('save demo'), { kind: 'error', text: zh('err.saveUnavailable', { name: 'demo' }) })
   h.agent.events = CALL_EVENTS
   const file = path.join(h.project, '.dsh', 'workflows', 'demo.dwf.js')
   const saved = await h.command('save demo')

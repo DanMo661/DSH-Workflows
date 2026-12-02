@@ -4,7 +4,7 @@
   "timeline.loading": "正在加载时间线…",
   "timeline.error": "时间线加载失败",
   "timeline.missing": "这次运行没有时间线数据",
-  "timeline.missing.hint": "时间线只保存在服务的内存里，插件重启后就没有了。",
+  "timeline.missing.hint": "这次运行没有留下时间线：它是 Agent 自己发起的、运行记录已被淘汰（超过 200 条）或早于时间线落盘的版本。",
   "timeline.started": "开始时间",
   "timeline.duration": "耗时",
   "timeline.runningFor": "已运行 {duration}",

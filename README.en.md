@@ -84,7 +84,7 @@ const report = await agent(`Review only this concern: ${args.focus}. List the fi
 return { report }
 ```
 
-- Locations: project `<project>/.dsh/workflows/`, global `~/.dsh/workflows/`. When both exist, the project one wins.
+- Locations: project `<project>/.dsh/workflows/`, global `<DSH_HOME>/workflows/` (default `~/.dsh`, override with `DSH_HOME`). When both exist, the project one wins. Run records and timelines live in `<DSH_HOME>/dsh-workflows/`; when the project is not a git repository, drafts go to `<DSH_HOME>/workflow-drafts/`.
 - The script can use `agent`, `parallel`, `pipeline`, `phase`, `log` and `args`, exactly like DSH's built-in workflow tool.
 - Argument types: `string`, `number`, `boolean`, `json`, with optional `required` and `default`.
 
@@ -113,6 +113,8 @@ Then **restart DSH** and reload the page.
 - Creating a workflow needs the Agent to have write access; in read-only mode it cannot write the file.
 - Importing a ZCode workflow is not an automatic translation: the Agent ports it in the conversation. ZCode-only constructs (`system` prompts, `world.run`, `artifact`, `hole`, …) are degraded to the DSH equivalent, and the ones with no counterpart are sent back to you for a redesign.
 - Runs consume model quota: every subagent is billed on its own, plus one reporting turn at the end.
+- "Stop" is best effort: it cancels the background task first and, if needed, interrupts the running subagents; finished subagent results are kept, and the run then settles as failed or stopped. It needs DSH's background-job / subagent services to be present.
+- `/workflow save <name>` takes the script from this session's most recent trial run; when that is unavailable it falls back to a draft of the same name in the project's drafts directory.
 - No resume after a failed run (no checkpoint recovery), so the card has no "resume" button. To revise a workflow, have the Agent change it in a conversation, then save it under a new name or run it again; finished steps are not reused automatically. No scheduling either.
 - The Workflows tab and the sidebar label are integrated into the official page by the UI. If a future DSH release changes that page, the plugin falls back to its own sidebar entry and everything keeps working.
 

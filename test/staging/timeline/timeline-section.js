@@ -157,8 +157,9 @@
         const status = timeline ? timeline.status : 'idle';
         const error = timeline ? timeline.error : undefined;
         const retry = timeline ? timeline.retry : undefined;
-        // The Host keeps timelines in memory only: a run from before its last restart answers
-        // 404 not_found. That is an empty state, not a failure, so there is nothing to retry.
+        // The Host keeps no timeline for this run (not started by the plugin, or its record was
+        // dropped): it answers 404 not_found. That is an empty state, not a failure, so there is
+        // nothing to retry.
         const missing = !data && status === 'error' && Boolean(error) && (error.status === 404 || error.code === 'not_found');
         const name = (run && run.name) || (data && data.name) || '';
         const close = () => {

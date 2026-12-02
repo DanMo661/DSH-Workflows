@@ -62,8 +62,8 @@ test('1: update-meta refuses values that would end the block comment, a too long
   refuse({ description: 'ok', whenToUse: 'a */ b' }, zh('err.metaBlockEnd', { field: 'whenToUse' }))
   refuse({ description: 'ok', args: { x: { type: 'string', default: 'a */ b' } } }, zh('err.metaBlockEnd', { field: 'args.x.default' }))
   // The parser refuses a line over 4096 characters, prefix included, so the usable room is a little less.
-  refuse({ description: 'x'.repeat(4097) }, zh('err.metaTooLong', { max: 4096 }))
-  refuse({ description: 'x'.repeat(4090) }, zh('err.metaTooLong', { max: 4096 }))
+  refuse({ description: 'x'.repeat(4097) }, zh('err.metaTooLong', { max: 4083 }))
+  refuse({ description: 'x'.repeat(4090) }, zh('err.metaTooLong', { max: 4083 }))
   assert.equal(fs.readFileSync(file, 'utf8'), before)
   assert.equal(updateMeta({ store, cwd: project, name: 'review', meta: { description: 'x'.repeat(4000) }, t: zh }).ok, true)
   // whenToUse null clears it, like "".
@@ -126,7 +126,7 @@ test('3: save falls back to the draft when the session log has no workflow call'
   const agent = { id: 's', session: { header: { cwd: project }, snapshotEvents: () => [] }, followup: (m) => followups.push(m), inject() {} }
   const command = createCommandHandler({ ctx, store, runner: {}, lang: { current: 'zh' } })
   // Neither a call nor a draft: the existing error.
-  assert.equal((await command({ agent, rawInput: 'save demo', signal: new AbortController().signal })).text, zh('err.saveUnavailable'))
+  assert.equal((await command({ agent, rawInput: 'save demo', signal: new AbortController().signal })).text, zh('err.saveUnavailable', { name: 'demo' }))
   // A draft of that name: its header and script are taken as they are (no inference from sample values).
   const drafts = store.ensureDraftsDir(project)
   const draft = `/* dsh-workflow\ndescription: from the draft\nwhenToUse: whenever\nargs:\n  focus:\n    type: string\n    default: x\n*/\nreturn { focus: args.focus }\n`
@@ -233,7 +233,7 @@ test('7: drafts of a cwd outside any git project go under DSH_HOME, never into t
   const dir = store.ensureDraftsDir(loose)
   assert.equal(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), '*\n')
   assert.equal(fs.existsSync(path.join(loose, '.dsh')), false)
-  assert.equal(fs.existsSync(path.join(process.cwd(), '.dsh')), fs.existsSync(path.join(process.cwd(), '.dsh')), 'sanity: this test creates nothing in the process cwd')
+  assert.equal(path.dirname(dir), home, 'the drafts directory sits under DSH_HOME')
 })
 
 test('8: `list` with extra tokens is a usage error; `import ""` names the empty path', () => {
