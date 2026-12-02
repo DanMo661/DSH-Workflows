@@ -1,7 +1,7 @@
-# DSH-Workflows 接口约定（v0.1）
+# DSH-Workflows 接口约定（v0.4）
 
 > Host 侧（`index.js`、`lib/`）和界面侧（`client.js`）都按这份文档实现。要改这里的任何一条，先跟 lead 说，不要单方面改。
-> 背景和调研结论见桌面上的 `DSH交接文档-20261201.md` 第 2、3 节，里面有每条 API 的出处。
+> §1–§8 是 v0.1 基线（行为以正文为准），§9 是 v0.4 增补；两处冲突时以 §9 为准。
 
 ## 1. 目标
 
@@ -62,8 +62,9 @@ return { summary: report }
 | `<名字> [参数=值 …]` | 第一个 token 是已保存的名字，且其余 token 都能解析成合法参数时，等于 `run` |
 | `<像名字的词> [参数=值 …]` | 第一个 token 像名字、其余都像参数，但没有这个工作流：返回 error，说没找到，并提示怎么新建。**不**当成新建，免得打错一个字母就起一轮写工作流 |
 | `delete <名字>` | 删除。项目级优先，只有全局有就删全局。删的是文件，返回被删路径。后面跟多余的文字返回用法错误 |
-| `save <名字> [--force]` | 把本会话里最近一次成功的 `workflow` 工具调用存成 `<名字>`。已存在同名时拒绝，除非带 `--force`。做不到就返回 error 说明原因，见 3.3。后面跟多余的文字返回用法错误 |
-| 其他任何文本 | **新建流程**，见 3.2 |
+| `save <名字> [--force]` | 把本会话里最近一次成功的 `workflow` 工具调用存成 `<名字>`；会话里读不到时，回落找项目草稿目录里的 `<名字>.dwf.js`（§9.3）。已存在同名时拒绝，除非带 `--force`。做不到就返回 error 说明原因，见 3.3。后面跟多余的文字返回用法错误 |
+| `import <绝对路径>` | 从 ZCode 的 `.dwf.ts` 导入，交给当前会话的 Agent 移植，见 §9.6 |
+| 其他任何文本 | **新建流程**，见 3.2（v0.4 起先写草稿，见 §9.3） |
 
 ### 3.1 参数解析
 
@@ -74,36 +75,19 @@ return { summary: report }
 
 ### 3.2 新建流程
 
-把用户的需求作为一条用户消息交给当前会话的 Agent，让它照 ZCode 的方式写脚本并试跑。handler 里拼好消息后 `agent.followup(msg)`，立即返回 `{ kind: 'success', text: '已交给 Agent，跑通后会保存为工作流' }`。
+把用户的需求作为一条用户消息交给当前会话的 Agent。**v0.4 起是两段式（§9.3）**：Agent 先把脚本写成 `<项目根>/.dsh/workflow-drafts/<名字>.dwf.js` 草稿并试跑，向用户汇报名字、参数、草稿路径，用户确认后用 `/workflow save <名字>` 转正——**不再直接写进正式目录**。handler 里拼好消息后 `agent.followup(msg)`，立即返回 `{ kind: 'success', text: '已交给 Agent，跑通后会保存为工作流' }`。
 
-消息模板（需求里含中文用中文模板，否则用英文模板；`<项目工作流目录>` 由 Host 算成绝对路径）：
-
-```
-请帮我新建一个 DSH 工作流，需求如下：
-<需求>
-
-做法：
-1. 把工作流脚本写成文件，放在 <项目工作流目录>/<名字>.dwf.js。名字用 kebab-case 的英文。
-   文件格式：第一段是块注释头，首行必须是 `/* dsh-workflow`，里面写 YAML：
-   description（必填）、whenToUse（可选）、args（可选；每个参数写 type、required、default、description，
-   type 只能是 string、number、boolean、json）。
-   头后面是纯 JS 脚本正文，只能用全局的 agent、parallel、pipeline、phase、log、args；
-   不要写 export const meta；结尾 return 一个可 JSON 化的结果。
-   需求里会变的输入做成 args 参数，不要写死。
-2. 写完后，把整个文件内容原样作为 workflow 工具的 script 参数运行一次来验证，
-   meta 用 { name: <文件名去掉 .dwf.js>, description: <头部的 description> }，args 用示例值。
-   跑不通就改文件再跑，直到跑通。会起子智能体的工作流验证时用尽量小的样本。
-3. 最后告诉我：工作流名字、每个参数的含义、怎么再次运行（/workflow <名字> 参数=值）。
-```
+消息模板的最新原文以 `lib/messages.js` 的 `createWorkflowMessage` 为准（zh/en 两份，含草稿目录、试跑、汇报与 save 指引；需求里含中文用中文模板），此处不重复抄录。
 
 ### 3.3 `save <名字>`
 
 备用的保存方式。优先级从高到低：
 
 1. 能从会话日志读到本会话最近一次 `workflow` 工具调用的 `arguments`（含 `script`、`meta`、`args`），且对应运行是成功结束的，就把它写成文件。头部的 `args` 声明从调用时的 `args` 示例值推断类型。
-2. 读不到就返回 error，text 说明「没能从会话记录里取到脚本，请让 Agent 直接写文件」。
+2. **v0.4 回落（§9.3 配套）**：会话里读不到时，找项目草稿目录里的 `<名字>.dwf.js`——草稿自带完整头部，meta 和脚本原样采用（不再从示例值推断）。这样换了个会话也能把草稿转正。
+3. 两处都读不到就返回 error，text 说明「没能取到脚本，请让 Agent 直接写文件」。
 
-存到项目目录。已存在同名时拒绝，除非命令里带 `--force`，拒绝时的提示要说清怎么覆盖。从调用时的示例值推断出的参数声明一律 `required: true`。存完再解析一遍校验，存出来是坏的按 error 返回，不能报成功。渲染头部时，值里含换行或控制字符的必须加引号。
+存到项目目录。已存在同名时拒绝，除非命令里带 `--force`，拒绝时的提示要说清怎么覆盖。走第 1 条时推断出的参数声明一律 `required: true`。存完再解析一遍校验，存出来是坏的按 error 返回，不能报成功。渲染头部时，值里含换行或控制字符的必须加引号；值里含 `*/` 的直接报错（块注释无法转义，见 §9.1）。
 
 这一条能不能做到没有验证过，见第 8 节。做不到不影响其余功能。
 
@@ -149,11 +133,13 @@ const batch = await ctx.tools.execute({
 | `GET /api/dsh-workflows/list` | 查询串 `cwd` | `{ projectRoot, globalRoot, items: WorkflowInfo[] }` |
 | `GET /api/dsh-workflows/get` | 查询串 `cwd`、`name`、`scope` | `WorkflowInfo & { script }` |
 | `GET /api/dsh-workflows/runs` | 查询串 `name`（可选）、`limit`（默认 50，最大 200） | `{ items: RunRecord[] }`，新的在前 |
-| `GET /api/dsh-workflows/timeline` | 查询串 `runId` | `Timeline`，见下；不认识的 `runId` 返回 `not_found` |
+| `GET /api/dsh-workflows/timeline` | 查询串 `runId` | `Timeline`，见下；内存和落盘都没有的 `runId` 返回 `not_found` |
 | `POST /api/dsh-workflows/run` | `{ cwd, name, args, scope? }` | `{ ok, runId, jobId, sessionId }`，或者 `{ ok: true, handoff: true, sessionId }`（审批退路，见下） |
 | `POST /api/dsh-workflows/create` | `{ cwd, brief }` | `{ ok, sessionId }` |
 | `POST /api/dsh-workflows/delete` | `{ cwd, name, scope? }` | `{ ok, path, scope }` |
 | `POST /api/dsh-workflows/promote` | `{ cwd, name }` | `{ ok, path }` |
+| `POST /api/dsh-workflows/update-meta` | `{ cwd, name, scope?, meta }` | `{ ok, path, scope, warnings }`，见 §9.1 |
+| `POST /api/dsh-workflows/stop` | `{ runId }` | `{ ok, runId, mode, interrupted, failed, note? }`，见 §9.1 |
 
 形状：
 
@@ -218,7 +204,7 @@ type Timeline = {
 
 - `list`：`cwd` 所属项目根下的 `.dsh/workflows/*.dwf.js` 加全局目录。按名字排序，项目级排在全局前面。出参只有 `projectRoot`、`globalRoot`、`items`，不带多余字段。
 - 请求体缺 `name` 返回 `bad_request`。
-- `timeline`：Host 监听引擎的 `workflow/start`、`phase`、`log`、`agent-start`、`agent-end`、`end` 六个事件，按 `runId` 归并成时间线。**只存在内存里**，最多留最近 50 次运行；插件重启后查不到，返回 `not_found`，界面显示「这次运行没有时间线数据」。
+- `timeline`：Host 监听引擎的 `workflow/start`、`phase`、`log`、`agent-start`、`agent-end`、`end` 六个事件，按 `runId` 归并成时间线。内存里最多留最近 50 次运行；**v0.4 起同时落盘**（§9.2），插件重启后仍能查到历史运行，内存和落盘都没有才返回 `not_found`。
 - `get`：带 `script` 原文。`scope` 省略时按「项目级优先」解析。
 - `run`：在 `cwd` 的**新会话**里运行，照 ZCode「在项目的新会话里运行」。
   建会话之前先把脚本编译一遍（`new vm.Script('(async () => {\n' + script + '\n})()')`，和引擎自己的检查一致），编译不过直接返回 `invalid_workflow`，不留空会话。运行启动成功之后才往新会话里放那条上下文消息。建了会话又失败时，错误信息里带上会话 id。
@@ -319,8 +305,8 @@ Host 侧动手前或动手中，按交接文档 2.3「隔离实验怎么做的�
 | `POST /api/dsh-workflows/update-meta` | `{ cwd, name, scope?, meta: { description, whenToUse?, args? } }` | `{ ok, path, scope, warnings }` |
 | `POST /api/dsh-workflows/stop` | `{ runId }`（也接受运行记录自己的 `id`） | `{ ok, runId, interrupted: string[], failed: [{ childId, reason }], note? }` |
 
-- **update-meta**：读现有文件并解析，解析失败的文件拒绝改（`invalid_workflow`）。只重写头部块：新头部由 `meta` 渲染（渲染规则同 `save`：值含换行/控制字符必须加引号），`*/` 之后的脚本正文**逐字节不动**。`meta.description` 缺失或空白 → `bad_request`；`meta` 里出现不认识的顶层键 → `bad_request`；`args` 的校验和 warnings 语义照 §2 头部规则（default 与 type 不符时丢弃该 default 并进 `warnings`）。原子写；写完重新 parse 一遍校验，坏了恢复原内容并返回 `internal`。新逻辑放新模块 `lib/metaeditor.js`，routes 保持薄。
-- **stop**（已实现，形状以本条为准）：在 runs.json 里找 `status === 'running'` 的记录（先按 `runId` 字段、再按记录 `id`），找不到 → `not_found`；已结束 → `not_running`（409）。停止走两级：记录有 `jobId` 且 `jobs` 服务可用时先 `jobs.kill(jobId, sessionId, reason)`（`mode: 'job'`，响应带 `kill: 'requested'`）；kill 不可用或抛错时回落到时间线 childId 的 `interruptByUser(childId)`，失败回落 `interruptByParent(childId, sessionId, 'continuable')`（`mode: 'agents'`，逐个只试一次，失败进 `failed`）。kill 抛错回落时 `note` 带原因。**语义是「尽力停止」**：引擎随后自己结算，插件不改记录状态，等 `workflow/end`。时间线查不到且无 job 的 run 返回 `not_found`。`jobs`/`remote`/`remote.subagents` 都不在 → `unavailable`。
+- **update-meta**：读现有文件并解析，解析失败的文件拒绝改（`invalid_workflow`）。只重写头部块：新头部由 `meta` 渲染（渲染规则同 `save`：值含换行/控制字符必须加引号），`*/` 之后的脚本正文**逐字节不动**。校验前置（都是 400 `bad_request`，不能落到 500）：`meta.description` 缺失/空白/超过 4096 字符；`description`、`whenToUse`、字符串型 `default` 里出现 `*/`（块注释无法转义）；`meta` 里出现不认识的顶层键。`whenToUse: null` 视为清空（与 `""` 等价），不报错。`args` 的校验和 warnings 语义照 §2 头部规则（default 与 type 不符时丢弃该 default 并进 `warnings`）。**保真语义（v0.4.1 起）**：`meta` 未提及的顶层未知键（如 `version: 3`）原样保留；省略 `args` 时保留文件里现有的参数表（含参数上的未知字段）；`args` 显式给出时，参数上未在请求里出现的未知字段丢弃并逐条进 `warnings`；文件原标记是 `/* zcode-workflow` 时改写后仍是 `zcode-workflow`；文件正文是 CRLF 时新头部也用 CRLF。原子写；写完重新 parse 一遍校验，坏了恢复原内容并返回 `internal`。新逻辑放新模块 `lib/metaeditor.js`，routes 保持薄。
+- **stop**（已实现，形状以本条为准）：在 runs.json 里找 `status === 'running'` 的记录（先按 `runId` 字段、再按记录 `id`），找不到 → `not_found`；已结束 → `not_running`（409）。停止走两级：记录有 `jobId` 且 `jobs` 服务可用时先 `jobs.kill(jobId, sessionId, reason)`（`mode: 'job'`，响应带 `kill: 'requested'`）；kill 不可用或抛错时回落到时间线 childId 的 `interruptByUser(childId)`，失败回落 `interruptByParent(childId, sessionId, 'continuable')`（`mode: 'agents'`，逐个只试一次，失败进 `failed`；**注意 `interruptByParent` 未在 DSH 源码中证实存在，调用失败自然进 `failed`，不算错误**）。kill 抛错回落时 `note` 带原因。kill 抛错且时间线也不可用时 → `unavailable`，`message` 带 kill 失败原因（不许吞成 `not_found`）。**语义是「尽力停止」**：引擎随后自己结算，插件不改记录状态，等 `workflow/end`。时间线查不到且无 job 的 run 返回 `not_found`。`jobs`/`remote`/`remote.subagents` 都不在 → `unavailable`。
 - **update-meta 的 args 语义**：`meta` 里**省略 `args` 字段 = 保留文件里现有的参数表不动**；要清空参数必须显式传 `args: {}`。界面侧提交时永远显式带 `args`。
 - 错误码新增：`not_running`（409）。
 
@@ -328,26 +314,34 @@ Host 侧动手前或动手中，按交接文档 2.3「隔离实验怎么做的�
 
 - §4 的内存策略不变（LRU 50、缓冲-认领、log 200 行）。在此之上，每次事件应用后把该 run 的时间线快照写入 `<DSH_HOME>/dsh-workflows/timelines/<runId>.json`（原子写，写盘防抖 ≤500ms；进程退出时尽力 flush 一次）。落盘失败只记日志，不影响内存时间线。
 - `GET /timeline` 先查内存，没有再读盘；两处都没有才是 `not_found`。`Timeline` 形状不变。
+- **读盘要校验形状**：`phases`/`agents` 必须是数组、`runId` 与查询一致；不符合（手写的坏文件、`phases: "oops"` 这类）一律当作没有这条时间线，返回 `not_found`——不许让畸形文件把 `/timeline`、`/stop` 炸成 500。
 - 清理：runs.json 淘汰记录（超 200 条）时同步删除对应时间线文件。
 
 ### 9.3 新建流程改为「草稿 → 确认 → 保存」两段式
 
 - 新目录 `<项目根>/.dsh/workflow-drafts/`，首用时创建并写入 `.gitignore`（内容 `*`）。**没有任何东西自动删除草稿**。
+- **目录归属**：会话的 cwd 解析不出 git 项目根时（回落到了进程 cwd），草稿目录改用 `<DSH_HOME>/workflow-drafts/`——**严禁在 DSH 进程的安装/cwd 下随手建 `.dsh` 目录**。
 - §3.2 新建模板改为：① 脚本写成草稿文件 `<名字>.dwf.js` 放 workflow-drafts（命名规则同 §2，重名加 `-2`、`-3`）；② 用小样本试跑验证（同现在）；③ 向用户汇报：名字、每个参数的含义、草稿路径，并明确「确认没问题后运行 `/workflow save <名字>` 存为正式工作流」。**不再直接写进 `.dsh/workflows/`**。
-- §3.3 `save` 行为与落点不变。
+- §3.3 `save` 行为与落点不变（含回落读草稿，见 3.3）。
 
 ### 9.4 界面增补（§6 / §6.1 的追加）
 
 - **详情页**：说明、`whenToUse`、参数表可编辑（增删改行）；表单和磁盘不一致时出现「保存元数据 / 放弃更改」栏，提交 `update-meta` 成功后刷新详情；脚本区旁加「复制路径」；操作行加「在对话里修订」（`POST /create`，brief 用模板「请修订工作流「<名字>」（<绝对路径>）：」+ 用户在弹出的多行框里补充的话；global 工作流附一句「保存时保持 scope: "global"」）和「再次运行」（用该工作流最近一次记录的 `args` 预填运行对话框，没有记录就开空表单）。
 - **运行历史行**：加「再次运行」（预填该记录的 args）与「在对话里修订」（同上模板）。现有「打开会话」即「查看实例」。
-- **卡片（§6.1）**：头部在状态文字右侧加「停止」按钮（仅 `running` 且时间线给出了 childId 时显示；点击 `POST /stop`，进行中显示「停止中…」，之后状态灯随引擎结算变化）；结束态头部下加一行 figure「耗时 · 子代理数 · 阶段数」，拿不到的字段显示 `—`，绝不造 0；`completed` / `failed` 卡加「再次运行」「在对话里修订」两个次级入口（语义同上，args 取该 run 的记录）。**仍然不做「恢复运行」**。
+- **卡片（§6.1）**：头部在状态文字右侧加「停止」按钮（**仅 `running` 且时间线可用（非 404）时显示**——第一级 `jobs.kill` 不需要 childId，刚启动、阶段空档、不调 `agent()` 的工作流也必须有地方停；点击 `POST /stop`，进行中显示「停止中…」，之后状态灯随引擎结算变化）；结束态头部下加一行 figure「耗时 · 子代理数 · 阶段数」，拿不到的字段显示 `—`，绝不造 0；`completed` / `failed` 卡加「再次运行」「在对话里修订」两个次级入口（语义同上，args 取该 run 的记录）。**仍然不做「恢复运行」**。
 - 所有新文案进 client 内联词典，zh/en 一一对应（守卫测试会查）；样式仍只用 `--dsw-alias-*`。
+
+### 9.5 本节的分工与归属
+
+- 9.1–9.3（含 `save` 回落）归 Host 侧：`index.js`、`lib/**`、`test/host/**`。
+- 9.4 归界面侧：`client.js`（卡片节走 staging 拼接）、`test/client/**`。
+- 报错文案一律走 `lib/i18n.js` 的 zh/en 词典，不允许把英文句子直接拼进响应（历史遗留的三处英文片段在 v0.4.1 清理）。
 
 ### 9.6 `import <绝对路径>` 命令（Host 侧）
 
 - **语法**：`/workflow import <路径>`；路径带空格用双引号，必须是绝对路径（相对路径 → `err.importPathAbsolute`）。其余输入不受影响。
 - **行为**：读该文件（≤4 MiB 上限；不存在/读不了/超限/头部缺失各有 error 文案：`import.fileMissing/fileUnreadable/tooLarge/badHeader`），识别两种头部标记：`/* zcode-workflow`（ZCode 原生）或 `/* dsh-workflow`（本插件），用现有 header 解析器提取 `description/whenToUse/args`；然后**照 §3.2 的新建模式交给当前会话的 Agent 移植**：`agent.followup(移植消息)`，命令立即返回「已交给 Agent」。**不做自动 TS→JS 转译**——类型检查、`interface`、泛型这些交给 Agent 处理，插件只负责把已解析的元数据和降级清单喂给它。
-- **移植消息模板**（zh/en，照命令当前语言选择，拿不到时按头部 description 是否含中文）必须包含：源文件绝对路径；解析出的头部 meta（JSON）；降级清单（照 `C:\Users\Administrator\.dsh\migrated-workflows\MIGRATIONS.md` §2.3 的既定策略）：`agent(名,{system})` → system 并入提示词前缀；`ask<T>()` → `{ schema }` 选项；`world.run` → 派一个只读核对子代理；`report({...})` → 收进返回值；`artifact.*` → 收进返回值并在汇报里说明；`hole/channel/future` → 说明无法对应，请重设计或删除；TS 语法（`interface`/`as const`/泛型）→ 改写成纯 JS。要求 Agent：**先写成草稿** `<项目根>/.dsh/workflow-drafts/<名字>.dwf.js`（kebab-case，重名加 `-2`；照 §9.3，不直接进正式目录），改完用小样本跑通，汇报名字、参数、降级了什么，并提示确认后 `/workflow save <名字>` 存为正式工作流。
+- **移植消息模板**（zh/en，照命令当前语言选择，拿不到时按头部 description 是否含中文）必须包含：源文件绝对路径；解析出的头部 meta（JSON）；降级清单（按本仓库早期一次真实移植实测总结的既定策略）：`agent(名,{system})` → system 并入提示词前缀；`ask<T>()` → `{ schema }` 选项；`world.run` → 派一个只读核对子代理；`report({...})` → 收进返回值；`artifact.*` → 收进返回值并在汇报里说明；`hole/channel/future` → 说明无法对应，请重设计或删除；TS 语法（`interface`/`as const`/泛型）→ 改写成纯 JS。要求 Agent：**先写成草稿** `<项目根>/.dsh/workflow-drafts/<名字>.dwf.js`（kebab-case，重名加 `-2`；照 §9.3，不直接进正式目录），改完用小样本跑通，汇报名字、参数、降级了什么，并提示确认后 `/workflow save <名字>` 存为正式工作流。
 - **头部别名**：`lib/header.js` 的定位逻辑接受 `zcode-workflow` 作为 `dsh-workflow` 的同义标记（`HEADER_MARKERS`；解析规则完全一致），这样 Agent 移植时若直接抄原头部也能过解析；列表/运行不受影响。
 - **隐私**：模板里加一句「源文件若含个人信息，不要把原文贴进汇报」。
 - **导入的路径没有目录范围限制**（用户自己的命令，只做 stat、大小上限与头部解析，正文不执行）——已知取舍，记录在 HOST-NOTES。
