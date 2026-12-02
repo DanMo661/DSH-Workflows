@@ -84,7 +84,7 @@ const report = await agent(`只审查这个问题：${args.focus}，列出发现
 return { report }
 ```
 
-- 存放位置：项目级 `<项目>/.dsh/workflows/`，全局 `<DSH_HOME>/workflows/`（默认 `~/.dsh`，可用 `DSH_HOME` 改）。同名时项目级优先。运行记录和时间线写在 `<DSH_HOME>/dsh-workflows/`；项目不在 git 仓库里时，草稿放 `<DSH_HOME>/workflow-drafts/`。
+- 存放位置：项目级 `<项目>/.dsh/workflows/`，全局 `<DSH_HOME>/workflows/`——`DSH_HOME` 依次取 profile 配置的 home、`DSH_HOME` 环境变量，都没有才是 `~/.dsh`。同名时项目级优先。运行记录和时间线写在 `<DSH_HOME>/dsh-workflows/`；项目不在 git 仓库里时，草稿放 `<DSH_HOME>/workflow-drafts/`。
 - 脚本能用的只有 `agent`、`parallel`、`pipeline`、`phase`、`log`、`args`，和 DSH 自带的工作流工具一样。
 - 参数类型：`string`、`number`、`boolean`、`json`，可以设必填和默认值。
 

@@ -84,7 +84,7 @@ const report = await agent(`Review only this concern: ${args.focus}. List the fi
 return { report }
 ```
 
-- Locations: project `<project>/.dsh/workflows/`, global `<DSH_HOME>/workflows/` (default `~/.dsh`, override with `DSH_HOME`). When both exist, the project one wins. Run records and timelines live in `<DSH_HOME>/dsh-workflows/`; when the project is not a git repository, drafts go to `<DSH_HOME>/workflow-drafts/`.
+- Locations: project `<project>/.dsh/workflows/`, global `<DSH_HOME>/workflows/` — `DSH_HOME` is, in order, the profile-configured home, the `DSH_HOME` environment variable, then `~/.dsh`. When both exist, the project one wins. Run records and timelines live in `<DSH_HOME>/dsh-workflows/`; when the project is not a git repository, drafts go to `<DSH_HOME>/workflow-drafts/`.
 - The script can use `agent`, `parallel`, `pipeline`, `phase`, `log` and `args`, exactly like DSH's built-in workflow tool.
 - Argument types: `string`, `number`, `boolean`, `json`, with optional `required` and `default`.
 

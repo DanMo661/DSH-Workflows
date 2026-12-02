@@ -12,7 +12,7 @@ import { bindT } from '../../lib/i18n.js'
 import { MAX_LINE_CHARS } from '../../lib/header.js'
 import { DESCRIPTION_ROOM, updateMeta } from '../../lib/metaeditor.js'
 import { RunStore, CORRUPT_SUFFIX } from '../../lib/runs.js'
-import { stopRun } from '../../lib/stop.js'
+import { KILL_TIMEOUT_MS, stopRun } from '../../lib/stop.js'
 import { createStore, resolveDshHome } from '../../lib/store.js'
 import { createTimelinePersister } from '../../lib/timeline-store.js'
 import { createTimelineStore } from '../../lib/timeline.js'
@@ -180,11 +180,13 @@ test('B-4b: when runs.json is quarantined, timeline files without a record are s
     assert.equal(fs.existsSync(path.join(timelines, 'orphan.json')), false)
     assert.equal(fs.existsSync(path.join(timelines, 'keep.json')), false, 'with the records gone every timeline is an orphan')
     assert.equal(fs.existsSync(path.join(timelines, 'junk.txt')), true, 'only timeline files are swept')
-    // Without a quarantine nothing is swept.
+    // With readable records, the timelines those records name stay and the rest go.
     fs.writeFileSync(path.join(timelines, 'later.json'), tl('later'))
-    fs.writeFileSync(path.join(data, 'runs.json'), JSON.stringify([{ id: 'run_other', runId: 'other', status: 'completed' }]))
+    fs.writeFileSync(path.join(timelines, 'other.json'), tl('other'))
+    fs.writeFileSync(path.join(data, 'runs.json'), JSON.stringify([{ id: 'run_other', runId: 'other', status: 'completed' }, { id: 'run_none', status: 'failed' }]))
     apply(ctx)
-    assert.equal(fs.existsSync(path.join(timelines, 'later.json')), true)
+    assert.equal(fs.existsSync(path.join(timelines, 'later.json')), false, 'no record names it')
+    assert.equal(fs.existsSync(path.join(timelines, 'other.json')), true, 'a record names it, whatever its status')
   } finally {
     for (const dispose of effects) await dispose()
     if (previous === undefined) delete process.env.DSH_HOME
@@ -276,4 +278,28 @@ test('B-8 / B-9 / B-10: saveUnavailable names the draft; DSH_HOME is trimmed; dr
   const command = createCommandHandler({ ctx: { get: () => undefined, logger: {} }, store, runner: {}, lang: { current: 'zh' } })
   const result = await command({ agent: { id: 's', session: { header: { cwd: loose }, snapshotEvents: () => [] }, followup() {} }, rawInput: 'save demo', signal: new AbortController().signal })
   assert.equal(result.text, zh('err.saveUnavailable', { name: 'demo' }))
+})
+
+test('r3 B-1: a jobs.kill that never settles is a failed kill after the timeout, and the subagents are stopped', async (t) => {
+  const tmp = tmpDir(t, 'dwf-nit2-timeout-')
+  const store = createStore({ env: { DSH_HOME: tmp } })
+  const runs = new RunStore({ dir: store.dataDir, retryDelays: [60_000] })
+  runs.records = [{ id: 'rec', runId: 'run-1', jobId: 'job-1', name: 'r', sessionId: 's', status: 'running' }]
+  const timeline = createTimelineStore()
+  timeline.claim('run-1', { name: 'r' })
+  timeline.onEvent('workflow/agent-start', { id: 'run-1' }, { seq: 1, label: 'a', childId: 'child-a' })
+  const remote = { subagents: { interruptByUser: async () => ({ accepted: true }) } }
+  const hanging = { kill: () => new Promise(() => {}) }
+  assert.equal(KILL_TIMEOUT_MS, 5_000)
+  const started = Date.now()
+  const result = await stopRun({ ctx: { get: (name) => (name === 'jobs' ? hanging : remote) }, runs, timeline, runId: 'run-1', t: zh, killTimeoutMs: 20 })
+  assert.ok(Date.now() - started < 2_000)
+  assert.equal(result.mode, 'agents')
+  assert.deepEqual(result.interrupted, ['child-a'])
+  assert.equal(result.note, zh('stop.jobKillFailed', { message: zh('stop.killTimedOut') }))
+  // With nothing to fall back on, the timeout is the reason in the unavailable answer.
+  await assert.rejects(stopRun({ ctx: { get: () => hanging }, runs, timeline, runId: 'run-1', t: zh, killTimeoutMs: 20 }), (error) => error.code === 'unavailable' && error.message === zh('err.stopKillFailed', { message: zh('stop.killTimedOut') }))
+  // A kill that settles in time is not affected by the bound, and leaves no timer behind.
+  const slow = { kill: () => new Promise((resolve) => setTimeout(() => resolve('requested'), 5)) }
+  assert.equal((await stopRun({ ctx: { get: () => slow }, runs, timeline, runId: 'run-1', t: zh, killTimeoutMs: 20 })).mode, 'job')
 })

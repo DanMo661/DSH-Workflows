@@ -15,7 +15,7 @@
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createStore } from './lib/store.js'
-import { RunStore } from './lib/runs.js'
+import { MAX_RUNS, RunStore } from './lib/runs.js'
 import { createRunner } from './lib/runner.js'
 import { createTimelineStore, TIMELINE_EVENTS } from './lib/timeline.js'
 import { createTimelinePersister, TIMELINES_DIR_NAME } from './lib/timeline-store.js'
@@ -51,8 +51,11 @@ export function apply(ctx) {
   })
   // Runs whose owning process is gone can never settle: mark them failed; this process's own keep running.
   runs.load()
-  // An unreadable runs.json was moved aside, so no record explains the timeline files any more: sweep them.
-  if (runs.quarantined) warn(ctx, `runs.json was quarantined; ${persister.sweep([])} timeline file(s) removed as orphans`)
+  // Every timeline file must have a record that explains it. After a quarantine that is none of
+  // them; otherwise it is every run id in runs.json, and the rest are orphans.
+  const kept = runs.quarantined ? [] : runs.list({ limit: MAX_RUNS }).map((record) => record.runId).filter((runId) => typeof runId === 'string' && runId !== '')
+  const swept = persister.sweep(kept)
+  if (swept > 0) warn(ctx, `${swept} timeline file(s) removed as orphans${runs.quarantined ? ' after runs.json was quarantined' : ''}`)
 
   // Every workflow run in the process reports these six events, the model's own included.
   // `end` settles the run record; all of them build the timeline of the runs the plugin started.
