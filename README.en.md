@@ -9,7 +9,7 @@
 Saved workflow files · rerun with arguments · managed from one page
 
 [![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0-4D6BFE)](package.json)
+[![Version](https://img.shields.io/badge/version-0.3.0-4D6BFE)](package.json)
 
 [简体中文](README.md) · **English**
 
@@ -40,7 +40,7 @@ Run a saved one again with `/workflow <name> key=value`. Bare `/workflow` lists 
 
 ## Run
 
-A run belongs to the session it was started in. The conversation shows a workflow card: the status and "N phases · M subagents" on top, a phase track in the middle, and a row of chips below, one for the script and one per subagent. Running chips can be stopped in place; click a chip to see how long it took or to open its session. When the run ends the result goes back to the conversation and the model reports it.
+A run belongs to the session it was started in. The conversation shows a workflow card modelled on ZCode's workflow instance: the status and "N phases · M subagents" on top, a horizontal phase track below, and **each phase node carrying its own subagent chips right under it**. Running chips can be stopped in place; click a chip to see how long it took or to open its session. The **Script** chip sits in the header and opens the run's log. When the run ends the result goes back to the conversation and the model reports it.
 
 <div align="center">
   <img src="assets/card-running-light.png" width="62%" alt="A running workflow card" />

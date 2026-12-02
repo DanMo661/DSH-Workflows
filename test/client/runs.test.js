@@ -175,8 +175,9 @@ it('relative time follows the UI language and the records order stays newest fir
   await openDetail();
   const relative = env.qa('.dwf-runRelative', history()).map((node) => node.textContent);
   assert.equal(relative.length, 4);
-  // "yesterday" is what RelativeTimeFormat answers for one day back with numeric: 'auto'.
-  assert.match(relative[0], /天前$|^刚刚$|小时前$|^昨天$/);
+  // "yesterday" is what RelativeTimeFormat answers for one day back with numeric: 'auto', and
+  // "前天" / "2 days ago" once the fixed fixture dates are more than a day old.
+  assert.match(relative[0], /天前$|^刚刚$|小时前$|^昨天$|^前天$/);
   env.setLang('en');
   const english = env.qa('.dwf-runRelative', history()).map((node) => node.textContent);
   assert.match(english[0], /day ago$|days ago$|^just now$|hours? ago$|^yesterday$/);

@@ -9,7 +9,7 @@
 存成文件的工作流 · 带参数重跑 · 一个页面全管
 
 [![License](https://img.shields.io/badge/license-MIT-2da442)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0-4D6BFE)](package.json)
+[![Version](https://img.shields.io/badge/version-0.3.0-4D6BFE)](package.json)
 
 **简体中文** · [English](README.en.md)
 
@@ -40,7 +40,7 @@
 
 ## 运行
 
-在哪个会话里启动，运行就挂在哪个会话。对话里是一张工作流卡片：头部是状态和「N 个阶段 · M 个子智能体」，中间是阶段轨道，下面一行是「脚本」和每个子智能体的芯片，运行中的可以就地停止，点芯片能看耗时、打开它的会话。跑完后结果回到对话里，由模型汇报。
+在哪个会话里启动，运行就挂在哪个会话。对话里是一张工作流卡片，照 ZCode 的工作流实例：头部是状态和「N 个阶段 · M 个子智能体」，下面是横向的阶段轨道，**每个阶段节点正下方竖挂它自己的子智能体芯片**，运行中的可以就地停止，点芯片能看耗时、打开它的会话。「脚本」在头部右侧，点开看这次运行的日志。跑完后结果回到对话里，由模型汇报。
 
 <div align="center">
   <img src="assets/card-running-light.png" width="62%" alt="运行中的工作流卡片" />

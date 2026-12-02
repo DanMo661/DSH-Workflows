@@ -152,16 +152,17 @@
       'card.count.phaseOne': '1 phase',
       'card.count.agents': '{count} subagents',
       'card.count.agentOne': '1 subagent',
+      'card.count.working': '{count} subagents working',
+      'card.count.workingOne': '1 subagent working',
       'card.expand': 'Expand the workflow run',
       'card.collapse': 'Collapse the workflow run',
-      'card.track.label': 'Phases',
+      'card.track.label': 'Workflow phases: press the left and right arrow keys to scroll',
       'card.track.empty': 'No subagent has started yet.',
-      'card.track.filter': 'Show only the subagents of this phase',
-      'card.track.clear': 'All subagents',
       'card.phase.unassigned': 'Unassigned',
       'card.phase.empty': 'Untitled phase',
       'card.phase.progress': '{settled}/{total}',
-      'card.agents.label': 'Subagents',
+      'card.more.one': '1 more',
+      'card.more.other': '{count} more',
       'card.script.label': 'Script',
       'card.script.log': 'Script log',
       'card.script.logEmpty': 'The script has not logged anything yet.',
@@ -345,18 +346,19 @@
       'card.status.pending': '未开始',
       'card.count.phases': '{count} 个阶段',
       'card.count.phaseOne': '1 个阶段',
-      'card.count.agents': '{count} 个子代理',
-      'card.count.agentOne': '1 个子代理',
+      'card.count.agents': '{count} 个子智能体',
+      'card.count.agentOne': '1 个子智能体',
+      'card.count.working': '{count} 个子智能体工作中',
+      'card.count.workingOne': '1 个子智能体工作中',
       'card.expand': '展开工作流运行',
       'card.collapse': '收起工作流运行',
-      'card.track.label': '阶段',
+      'card.track.label': '工作流阶段：按左右方向键滚动',
       'card.track.empty': '还没有子智能体启动。',
-      'card.track.filter': '只看这个阶段的子智能体',
-      'card.track.clear': '全部子智能体',
       'card.phase.unassigned': '未分阶段',
       'card.phase.empty': '未命名阶段',
       'card.phase.progress': '{settled}/{total}',
-      'card.agents.label': '子智能体',
+      'card.more.one': '还有 1 个',
+      'card.more.other': '还有 {count} 个',
       'card.script.label': '脚本',
       'card.script.log': '脚本日志',
       'card.script.logEmpty': '脚本还没有输出。',
@@ -590,73 +592,100 @@ select.dwf-input{cursor:pointer}
 }
 @media (prefers-reduced-motion:reduce){.dwf-spinner,.dwf-status--running .dwf-dot{animation:none}}
 /* @@extra-css@@ */
+/* @@card-css-begin@@ */
 .dwf-rc{position:relative;box-sizing:border-box;max-width:100%;margin:6px 0;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:13px;line-height:20px}
 .dwf-rc :focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
-.dwf-rc-head{display:flex;align-items:center;gap:8px;min-width:0}
+.dwf-rc-head{display:flex;align-items:center;gap:8px;min-width:0;margin:-4px -6px 0;padding:4px 6px 0;border-radius:var(--dsw-radius-sm);cursor:pointer}
+@media (hover:hover){.dwf-rc-head:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dwf-rc-status-icon{display:flex;flex:none;align-items:center;justify-content:center;width:16px;height:16px;color:var(--dsw-alias-state-idle-primary)}
 .dwf-rc[data-run-status=running] .dwf-rc-status-icon{color:var(--dsw-alias-state-business-primary)}
 .dwf-rc[data-run-status=completed] .dwf-rc-status-icon{color:var(--dsw-alias-state-success-primary)}
 .dwf-rc[data-run-status=failed] .dwf-rc-status-icon{color:var(--dsw-alias-state-error-primary)}
 .dwf-rc[data-run-status=cancelled] .dwf-rc-status-icon,.dwf-rc[data-run-status=interrupted] .dwf-rc-status-icon{color:var(--dsw-alias-state-warn-primary)}
 .dwf-rc-status{flex:none;color:var(--dsw-alias-label-secondary)}
-.dwf-rc-name{min-width:0;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-name{flex:0 1 auto;min-width:0;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
 .dwf-rc-counts{flex:none;margin-left:auto;padding-left:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;white-space:nowrap}
-.dwf-rc-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0 -4px 0 0;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:background-color .15s,color .15s}
+.dwf-rc-script{display:inline-flex;flex:none;align-items:center;gap:4px;height:24px;margin:0;padding:0 8px 0 7px;border:.5px solid var(--dsw-alias-border-l3);border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+@media (hover:hover){.dwf-rc-script:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
+.dwf-rc-script[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary)}
+.dwf-rc-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:0 -6px 0 0;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;transition:background-color .15s,color .15s}
 @media (hover:hover){.dwf-rc-toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
 .dwf-rc-chevron{transition:transform .15s}
 .dwf-rc-toggle[aria-expanded=true] .dwf-rc-chevron{transform:rotate(180deg)}
 .dwf-rc-body{margin-top:8px}
-.dwf-rc-track{display:flex;align-items:flex-start;padding:2px 0 2px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-.dwf-rc-link{flex:1 1 32px;min-width:24px;max-width:72px;height:2px;margin-top:9px;background:var(--dsw-alias-border-l3)}
-.dwf-rc-link[data-done]{background:var(--dsw-alias-state-success-primary)}
-.dwf-rc-phase{display:flex;flex:0 0 auto;flex-direction:column;align-items:center;min-width:104px;max-width:168px;margin:0;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-@media (hover:hover){.dwf-rc-phase:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.dwf-rc-phase[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-active)}
-.dwf-rc-phase-dot{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:20px}
-.dwf-rc-phase-dot::before,.dwf-rc-phase-dot::after{content:'';position:absolute;height:2px;background:var(--dsw-alias-border-l3)}
-.dwf-rc-phase-dot::before{right:50%;left:0}
-.dwf-rc-phase-dot::after{right:0;left:50%}
-.dwf-rc-phase[data-reach] .dwf-rc-phase-dot::before,.dwf-rc-phase[data-status=completed] .dwf-rc-phase-dot::after{background:var(--dsw-alias-state-success-primary)}
-.dwf-rc-phase:first-child .dwf-rc-phase-dot::before,.dwf-rc-phase:last-child .dwf-rc-phase-dot::after{display:none}
-.dwf-rc-dot{position:relative;display:flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:18px;height:18px;border:2px solid var(--dsw-alias-border-l4);border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-on-color)}
-.dwf-rc-phase[data-status=completed] .dwf-rc-dot{border-color:var(--dsw-alias-state-success-primary);background:var(--dsw-alias-state-success-primary)}
-.dwf-rc-phase[data-status=failed] .dwf-rc-dot{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-primary)}
-.dwf-rc-phase[data-status=stopped] .dwf-rc-dot{border-color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-primary)}
-.dwf-rc-phase[data-status=running] .dwf-rc-dot{border-color:var(--dsw-alias-state-business-tertiary);border-top-color:var(--dsw-alias-state-business-primary);animation:dwf-rc-spin .8s linear infinite}
-.dwf-rc-phase-name{display:block;max-width:100%;margin-top:4px;overflow:hidden;color:var(--dsw-alias-label-primary);text-overflow:ellipsis;white-space:nowrap}
-.dwf-rc-phase[data-status=pending] .dwf-rc-phase-name,.dwf-rc-phase[data-status=completed] .dwf-rc-phase-name{color:var(--dsw-alias-label-secondary)}
-.dwf-rc-phase[aria-pressed=true] .dwf-rc-phase-name{color:var(--dsw-alias-state-business-primary)}
-.dwf-rc-phase-count{display:block;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
-.dwf-rc-empty{margin:2px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
-.dwf-rc-agents{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.dwf-rc-chip-wrap{display:inline-flex;align-items:center;box-sizing:border-box;height:26px;border:.5px solid var(--dsw-alias-border-l3);border-radius:13px;background:var(--dsw-alias-bg-layer-1)}
-@media (hover:hover){.dwf-rc-chip-wrap:hover{border-color:var(--dsw-alias-border-l2)}}
+.dwf-rc:not([data-open]) .dwf-rc-body{margin-top:4px}
+.dwf-rc-track{position:relative;box-sizing:border-box;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 0 8px;scrollbar-width:none;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat}
+.dwf-rc:not([data-open]) .dwf-rc-track{padding-bottom:4px}
+.dwf-rc-track::-webkit-scrollbar{display:none}
+.dwf-rc-track[data-fade~="left"]{-webkit-mask-image:linear-gradient(to right,transparent,black 40px);mask-image:linear-gradient(to right,transparent,black 40px)}
+.dwf-rc-track[data-fade~="right"]{-webkit-mask-image:linear-gradient(to right,black calc(100% - 40px),transparent);mask-image:linear-gradient(to right,black calc(100% - 40px),transparent)}
+.dwf-rc-track[data-fade~="left"][data-fade~="right"]{-webkit-mask-image:linear-gradient(to right,transparent,black 40px,black calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,black 40px,black calc(100% - 40px),transparent)}
+.dwf-rc-cols{display:flex;align-items:flex-start}
+.dwf-rc-col{display:flex;flex:0 0 168px;flex-direction:column;min-width:0}
+.dwf-rc-node{display:flex;align-items:center;gap:8px;height:24px;min-width:0}
+.dwf-rc-lamp{position:relative;flex:none;box-sizing:border-box;width:10px;height:10px;border:1.5px solid var(--dsw-alias-state-idle-primary);border-radius:50%}
+.dwf-rc-col[data-status=completed] .dwf-rc-lamp{border:0;background:var(--dsw-alias-state-success-primary)}
+.dwf-rc-col[data-status=failed] .dwf-rc-lamp,.dwf-rc-col[data-status=stopped] .dwf-rc-lamp{border:0;background:var(--dsw-alias-state-error-primary)}
+.dwf-rc-col[data-status=running] .dwf-rc-lamp{border:0;background:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-lamp::after{content:'';position:absolute;inset:-4px;border-radius:50%;opacity:0;pointer-events:none}
+.dwf-rc-col[data-status=failed] .dwf-rc-lamp::after,.dwf-rc-col[data-status=stopped] .dwf-rc-lamp::after{background:var(--dsw-alias-state-error-primary);opacity:.22}
+.dwf-rc-col[data-status=running] .dwf-rc-lamp::after{background:var(--dsw-alias-state-warn-primary);animation:dwf-rc-pulse 1.6s ease-out infinite}
+.dwf-rc-phase-name{flex:1 1 auto;min-width:0;overflow:hidden;color:var(--dsw-alias-label-secondary);text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-col[data-status=running] .dwf-rc-phase-name,.dwf-rc-col[data-status=failed] .dwf-rc-phase-name{color:var(--dsw-alias-label-primary);font-weight:500}
+.dwf-rc-phase-count{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+.dwf-rc-link{position:relative;flex:0 0 24px;height:24px}
+.dwf-rc-link::before{content:'';position:absolute;top:11px;right:0;left:0;height:2px;border-radius:1px;background:var(--dsw-alias-border-l3)}
+.dwf-rc-link[data-deep]::before{background:var(--dsw-alias-label-tertiary)}
+.dwf-rc-link[data-flow]::before{background:linear-gradient(90deg,var(--dsw-alias-state-warn-primary) 0 6px,transparent 6px 12px);background-size:12px 2px;background-repeat:repeat;animation:dwf-rc-flow .5s linear infinite}
+.dwf-rc-stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;margin-top:8px}
+.dwf-rc-chip-wrap{position:relative;display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;height:32px;border:.5px solid var(--dsw-alias-border-l3);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
+@media (hover:hover){.dwf-rc-chip-wrap:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-interactive-bg-hover)}}
 .dwf-rc-chip-wrap[data-selected]{border-color:var(--dsw-alias-state-business-primary);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary)}
-.dwf-rc-chip{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:220px;height:100%;margin:0;padding:0 9px 0 8px;border:0;border-radius:13px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-.dwf-rc-avatar{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+.dwf-rc-chip{display:inline-flex;flex:0 1 auto;align-items:center;gap:6px;min-width:0;height:100%;margin:0;padding:0 30px 0 6px;border:0;border-radius:16px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}
+.dwf-rc-chip-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwf-rc-tail{position:absolute;top:50%;right:6px;display:inline-flex;width:20px;height:20px;margin-top:-10px;pointer-events:none}
+.dwf-rc-chip-state,.dwf-rc-chip-go{position:absolute;inset:0;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary);transition:opacity .15s}
+.dwf-rc-chip-wrap[data-status=running] .dwf-rc-chip-state{color:var(--dsw-alias-state-warn-primary)}
+.dwf-rc-chip-wrap[data-status=failed] .dwf-rc-chip-state,.dwf-rc-chip-wrap[data-status=cancelled] .dwf-rc-chip-state,.dwf-rc-chip-wrap[data-status=interrupted] .dwf-rc-chip-state,.dwf-rc-chip-wrap[data-status=stopped] .dwf-rc-chip-state{color:var(--dsw-alias-state-error-primary)}
+.dwf-rc-chip-go{opacity:0}
+.dwf-rc-chip:focus-visible .dwf-rc-chip-state{opacity:0}
+.dwf-rc-chip:focus-visible .dwf-rc-chip-go{opacity:1}
+.dwf-rc-spinner{width:12px;height:12px;border-width:1.5px;border-color:var(--dsw-alias-state-business-tertiary)}
+.dwf-rc-chip-wrap[data-status=running] .dwf-rc-spinner{border-color:var(--dsw-alias-state-warn-tertiary)}
+.dwf-rc-stop{position:absolute;top:50%;right:6px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;margin:-10px 0 0;padding:0;border:.5px solid var(--dsw-alias-border-l2);border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+@media (hover:hover){.dwf-rc-stop:hover{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color)}}
+@media (hover:hover){.dwf-rc-stop{opacity:0;pointer-events:none}.dwf-rc-chip-wrap:hover .dwf-rc-stop,.dwf-rc-stop:focus-visible{opacity:1;pointer-events:auto}.dwf-rc-chip-wrap:hover .dwf-rc-chip-state{opacity:0}.dwf-rc-chip-wrap:hover .dwf-rc-chip-go{opacity:1}.dwf-rc-chip-wrap[data-stoppable]:hover .dwf-rc-chip-go{opacity:0}}
+.dwf-rc-stop[aria-busy=true]{opacity:.5;cursor:progress}
+.dwf-rc-avatar{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:20px;height:20px;border-radius:6px;background:var(--dsw-alias-state-idle-primary);color:var(--dsw-alias-hovercard-bg)}
 .dwf-rc-avatar[data-tone='0']{background:var(--dsw-alias-state-business-primary)}
 .dwf-rc-avatar[data-tone='1']{background:var(--dsw-alias-state-success-primary)}
 .dwf-rc-avatar[data-tone='2']{background:var(--dsw-alias-state-warn-primary)}
 .dwf-rc-avatar[data-tone='3']{background:var(--dsw-alias-state-done-primary)}
-.dwf-rc-avatar[data-tone='4']{background:var(--dsw-alias-chart-messages)}
-.dwf-rc-avatar[data-tone='5']{background:var(--dsw-alias-json-tree-keyword)}
+.dwf-rc-avatar[data-tone='4']{background:var(--dsw-alias-json-tree-property)}
+.dwf-rc-avatar[data-tone='5']{background:var(--dsw-alias-chart-messages)}
 .dwf-rc-avatar[data-tone='6']{background:var(--dsw-alias-state-success-secondary)}
-.dwf-rc-avatar[data-tone='7']{background:var(--dsw-alias-state-warn-secondary)}
-.dwf-rc-avatar--large{width:10px;height:10px}
-.dwf-rc-chip-icon,.dwf-rc-chip-state{display:inline-flex;flex:none;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary)}
-.dwf-rc-chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dwf-rc-chip-wrap[data-status=running] .dwf-rc-chip-state{color:var(--dsw-alias-state-business-primary)}
-.dwf-rc-chip-wrap[data-status=completed] .dwf-rc-chip-state{color:var(--dsw-alias-state-success-primary)}
-.dwf-rc-chip-wrap[data-status=failed] .dwf-rc-chip-state{color:var(--dsw-alias-state-error-primary)}
-.dwf-rc-chip-wrap[data-status=cancelled] .dwf-rc-chip-state,.dwf-rc-chip-wrap[data-status=interrupted] .dwf-rc-chip-state{color:var(--dsw-alias-state-warn-primary)}
-.dwf-rc-spinner{width:12px;height:12px;border-width:1.5px;border-color:var(--dsw-alias-state-business-tertiary)}
-.dwf-rc-status-icon .dwf-spinner{width:14px;height:14px}
-.dwf-rc-stop{display:inline-flex;flex:none;align-items:center;justify-content:center;width:20px;height:20px;margin:0 3px 0 0;padding:0;border:.5px solid var(--dsw-alias-border-l3);border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
-@media (hover:hover){.dwf-rc-stop:hover{background:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color)}}
-.dwf-rc-stop[aria-busy=true]{opacity:.5;cursor:progress}
-.dwf-rc-clear{height:24px;margin:0;padding:0 8px;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-@media (hover:hover){.dwf-rc-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
-.dwf-rc-alert{display:flex;flex-basis:100%;align-items:flex-start;gap:4px;margin:0;padding:4px 6px 4px 8px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
+.dwf-rc-avatar[data-tone='7']{background:var(--dsw-alias-json-tree-keyword)}
+.dwf-rc-avatar[data-tone='8']{background:var(--dsw-alias-state-warn-secondary)}
+.dwf-rc-avatar[data-tone='0'],.dwf-rc-avatar[data-tone='3'],.dwf-rc-avatar[data-tone='4'],.dwf-rc-avatar[data-tone='7']{color:var(--dsw-alias-label-primary-foreground)}
+.dwf-rc-eye{position:relative;display:inline-block;flex:none;width:3px;height:4px;border-radius:1.5px;background:currentColor;transform-origin:center}
+.dwf-rc-avatar[data-face=running] .dwf-rc-eye{animation:dwf-rc-blink 2.4s ease-in-out infinite}
+.dwf-rc-avatar[data-face=failed] .dwf-rc-eye{background:transparent}
+.dwf-rc-eye::before,.dwf-rc-eye::after{content:'';position:absolute;top:1.25px;left:-1px;width:5px;height:1.5px;border-radius:1px;background:currentColor;opacity:0}
+.dwf-rc-avatar[data-face=failed] .dwf-rc-eye::before,.dwf-rc-avatar[data-face=failed] .dwf-rc-eye::after{opacity:1}
+.dwf-rc-avatar[data-face=failed] .dwf-rc-eye::before{transform:rotate(45deg)}
+.dwf-rc-avatar[data-face=failed] .dwf-rc-eye::after{transform:rotate(-45deg)}
+.dwf-rc-badge{position:absolute;left:-4px;bottom:-4px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:11px;height:11px;border-radius:50%;background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-on-color);box-shadow:0 0 0 1.5px var(--dsw-alias-bg-layer-1)}
+.dwf-rc-avatar--mini{width:16px;height:16px;border-radius:5px;gap:3px}
+.dwf-rc-avatar--mini .dwf-rc-eye{width:2px;height:3px}
+.dwf-rc-avatar--mini .dwf-rc-eye::before,.dwf-rc-avatar--mini .dwf-rc-eye::after{top:1px;left:-1px;width:4px;height:1px}
+.dwf-rc-avatar--mini .dwf-rc-badge{display:none}
+.dwf-rc-more{display:inline-flex;align-items:center;gap:6px;height:24px;margin:0;padding:0 8px 0 2px;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer}
+@media (hover:hover){.dwf-rc-more:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}}
+.dwf-rc-more-faces{display:inline-flex;flex-direction:row-reverse;align-items:center}
+.dwf-rc-more-faces .dwf-rc-avatar{box-shadow:0 0 0 1.5px var(--dsw-alias-bg-layer-1)}
+.dwf-rc-more-faces .dwf-rc-avatar+.dwf-rc-avatar{margin-left:-7px}
+.dwf-rc-empty{margin:2px 0 0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dwf-rc-alert{display:flex;align-items:flex-start;gap:4px;margin:6px 0 0;padding:4px 6px 4px 8px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
 .dwf-rc-alert-text{flex:1;min-width:0}
 .dwf-rc-panel{margin-top:8px;padding:8px 10px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:18px}
 .dwf-rc-panel-head{display:flex;align-items:center;gap:8px;min-width:0}
@@ -676,7 +705,11 @@ select.dwf-input{cursor:pointer}
 .dwf-rc-source-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:8px;color:var(--dsw-alias-label-secondary)}
 .dwf-rc-source{max-height:240px;margin:6px 0 0;padding:8px 10px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,ui-monospace,Consolas,monospace);font-size:12px;line-height:18px;white-space:pre;overflow:auto}
 @keyframes dwf-rc-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.dwf-rc-dot,.dwf-rc-spinner,.dwf-rc-chevron{animation:none;transition:none}}
+@keyframes dwf-rc-pulse{0%{opacity:.55;transform:scale(.5)}70%,100%{opacity:0;transform:scale(1)}}
+@keyframes dwf-rc-flow{to{background-position:12px 0}}
+@keyframes dwf-rc-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.dwf-rc-spinner,.dwf-rc-chevron{animation:none;transition:none}.dwf-rc-eye,.dwf-rc-lamp::after,.dwf-rc-link::before{animation:none}.dwf-rc-col[data-status=running] .dwf-rc-lamp::after{opacity:.22}.dwf-rc-link[data-flow]::before{background:var(--dsw-alias-state-warn-primary)}}
+/* @@card-css-end@@ */
 /* Sidebar row relabel (SidebarLabel): the official title span is hidden while ours, rendered
    through the slot right after it, takes its place. The slot is boxless, so our title is the
    flex item beside the icon with the geometry of the official title (SidebarRoot.module.css,
@@ -2131,15 +2164,16 @@ select.dwf-input{cursor:pointer}
       // @@card-section@@
       // ------------------------------------------------------------------
       // Workflow run card (docs/CONTRACT.md §6.1): the conversation timeline's keyed
-      // `workflow-run` node, drawn after ZCode's workflow instance panel. A status header, a
-      // horizontal phase track, and one chip per subagent. The node carries the durable facts
-      // (name, status, phases, members); the Host's in-memory timeline adds phases that were
-      // only declared, start and end times, and the script's log() output.
+      // `workflow-run` node, drawn after ZCode's workflow instance panel. A status header and a
+      // horizontal track of phase columns: the node on top, the subagents of that phase stacked
+      // right under it. The node carries the durable facts (name, status, phases, members); the
+      // Host's in-memory timeline adds phases that were only declared, start and end times, and
+      // the script's log() output.
       // ------------------------------------------------------------------
       const CARD_SLOT = 'conversation.chat.node';
       const CARD_KEY = 'workflow-run';
       // Keyed slots elect the entry with the numerically smallest priority; the official node
-      // registers with the default 0, so -1 takes its seat (the way dsh-zui takes turn-trigger).
+      // registers with the default 0, so -1 takes its seat (the way dsh-zui takes turn-trigger)
       const CARD_PRIORITY = -1;
       const CARD_POLL_MS = TIMELINE_POLL_MS; // timeline refresh while the run is live
       const CARD_TICK_MS = 1000; // running durations re-read the clock this often
@@ -2154,10 +2188,13 @@ select.dwf-input{cursor:pointer}
         pending: 'card.status.pending',
         stopped: 'card.status.stopped',
       };
-      // Avatar colours: eight Host theme tokens (see .dwf-rc-avatar[data-tone] in CARD_CSS), picked
-      // by a hash of the child session id so a subagent keeps its colour wherever it appears. No
-      // red or error tone: a colour never reads as a status.
-      const CARD_TONES = 8;
+      // Avatar colours: nine Host theme tokens (see .dwf-rc-avatar[data-tone] in CARD_CSS). Each
+      // subagent takes the next one in the order of first appearance, so it keeps its colour in
+      // every phase it shows up in. No red or error tone: a colour never reads as a status.
+      const CARD_TONES = 9;
+      const CARD_PINNED = 5; // the chips a crowded phase keeps in view
+      const CARD_FOLD_FROM = 7; // a phase with more than six chips keeps five and folds the rest away
+      const CARD_STEP = 192; // one column of the track: 168 wide, 24 apart
 
       
 
@@ -2269,7 +2306,31 @@ select.dwf-input{cursor:pointer}
           has && Array.isArray(live.agents) ? live.agents : [],
           run,
         );
-        run.agents = run.phases.reduce((count, phase) => count + phase.members.length, 0);
+        // One colour and one count per subagent (CONTRACT §6.1): a subagent is known by its child
+        // session id, else by its label, and takes the next colour of the palette in the order of
+        // first appearance. The header counts the distinct ones, and how many of those run now.
+        const tones = new Map();
+        const running = new Set();
+        let order = 0;
+        for (const phase of run.phases) {
+          for (const member of phase.members) {
+            const key = cardMemberKey(member);
+            const byLabel = member.childId && member.label ? 'l:' + member.label : '';
+            if (!tones.has(key)) {
+              // Seen by its label before its id showed up: that is the same subagent.
+              if (byLabel && tones.has(byLabel)) tones.set(key, tones.get(byLabel));
+              else {
+                tones.set(key, order % CARD_TONES);
+                order += 1;
+              }
+            }
+            if (byLabel && !tones.has(byLabel)) tones.set(byLabel, tones.get(key));
+            if (member.status === 'running') running.add(key);
+          }
+        }
+        run.tones = tones;
+        run.agents = order;
+        run.working = running.size;
         return run;
       }
 
@@ -2279,22 +2340,31 @@ select.dwf-input{cursor:pointer}
       // The Session's own folder, from the Session list: the fallback for the owner prop `cwd`.
       const cardSessionCwd = (sessions, sessionId) => (sessions && sessions.byId && sessions.byId[sessionId] ? cardText(sessions.byId[sessionId].cwd) : '');
 
+      // "N phases · M subagents", or while some run: "N phases · M subagents working" (M distinct).
       function cardCounts(run, t) {
         const phases = run.phases.length === 1 ? t('card.count.phaseOne') : t('card.count.phases', { count: run.phases.length });
-        const agents = run.agents === 1 ? t('card.count.agentOne') : t('card.count.agents', { count: run.agents });
+        const working = run.working > 0;
+        const count = working ? run.working : run.agents;
+        const agents = working
+          ? (count === 1 ? t('card.count.workingOne') : t('card.count.working', { count }))
+          : (count === 1 ? t('card.count.agentOne') : t('card.count.agents', { count }));
         return phases + ' \u00b7 ' + agents;
       }
 
-      // A fixed colour per subagent: by child session id, else by its seq (CONTRACT §6.1).
-      // Answers the tone index of .dwf-rc-avatar[data-tone].
-      function cardAvatar(member) {
-        const key = member.childId ? 'c:' + member.childId : 's:' + String(member.seq);
-        let hash = 2166136261;
-        for (let index = 0; index < key.length; index += 1) {
-          hash ^= key.charCodeAt(index);
-          hash = Math.imul(hash, 16777619);
-        }
-        return (hash >>> 0) % CARD_TONES;
+      // What makes a subagent the same one across phases: its child session id, else its label,
+      // else (an unnamed one without a session yet) its seq.
+      function cardMemberKey(member) {
+        if (!member || typeof member !== 'object') return '';
+        if (member.childId) return 'c:' + member.childId;
+        if (member.label) return 'l:' + member.label;
+        return 's:' + String(member.seq);
+      }
+
+      // The colour of a subagent in a run: its tone index of .dwf-rc-avatar[data-tone], from the
+      // run's own order of first appearance (see cardRun); the first colour when the run does not know it.
+      function cardAvatar(run, member) {
+        const tone = run && run.tones instanceof Map ? run.tones.get(cardMemberKey(member)) : undefined;
+        return Number.isInteger(tone) ? tone % CARD_TONES : 0;
       }
 
       // Stop-watch text: m:ss, or h:mm:ss from an hour up.
@@ -2328,6 +2398,8 @@ select.dwf-input{cursor:pointer}
         close: (props) => glyph(props, h('path', { d: 'M4 4l8 8M12 4l-8 8' })),
         open: (props) => glyph(props, h('path', { d: 'M6.5 3.5h-3v9h9v-3' }), h('path', { d: 'M9.5 2.5h4v4M13.5 2.5l-6 6' })),
         script: (props) => glyph(props, h('path', { d: 'M4.5 2.5h5.5l2.5 2.5v8a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5z' }), h('path', { d: 'M6 8.5h4M6 10.5h4' })),
+        // The arrow that stands for "this opens something".
+        go: (props) => glyph(props, h('path', { d: 'M5.5 10.5l5-5' }), h('path', { d: 'M6.5 5.5h4v4' })),
       };
 
       // The mark of a status, at the caller's colour (running spins).
@@ -2339,6 +2411,28 @@ select.dwf-input{cursor:pointer}
         return null;
       }
 
+      const cardIsFailed = (status) => status === 'failed' || status === 'cancelled' || status === 'interrupted' || status === 'stopped';
+
+      // The mark at the tail of a chip: a spinner while the subagent runs, a red cross once it
+      // failed or was stopped, nothing once it completed (its avatar wears the green badge then).
+      function cardTailMark(status) {
+        if (status === 'running') return h('span', { className: 'dwf-spinner dwf-rc-spinner', 'aria-hidden': true });
+        if (cardIsFailed(status)) return CARD_GLYPH.cross({ width: 10, height: 10, strokeWidth: 2 });
+        return null;
+      }
+
+      // The avatar of a subagent: its colour from the run, two eyes that follow its status (a
+      // blink while it runs, crosses once it failed), and a green badge once it completed.
+      function CardAvatar({ member, run, mini }) {
+        return h('span', {
+          className: mini ? 'dwf-rc-avatar dwf-rc-avatar--mini' : 'dwf-rc-avatar',
+          'data-tone': cardAvatar(run, member), 'data-face': cardIsFailed(member.status) ? 'failed' : member.status, 'aria-hidden': true,
+        },
+          h('span', { className: 'dwf-rc-eye' }),
+          h('span', { className: 'dwf-rc-eye' }),
+          member.status === 'completed' ? h('span', { className: 'dwf-rc-badge' }, CARD_GLYPH.check({ width: 7, height: 7, strokeWidth: 2.5 })) : null);
+      }
+
       function cardFacts(pairs) {
         const rows = [];
         for (const [label, value] of pairs) {
@@ -2348,54 +2442,120 @@ select.dwf-input{cursor:pointer}
         return rows.length ? h('dl', { className: 'dwf-rc-facts' }, rows) : null;
       }
 
-      // ---- the card ------------------------------------------------------------------------
+      // ---- the track: one column per phase, its chips right under its node -------------------
 
-      function PhaseTrack({ phases, filter, onPick, t }) {
-        if (!phases.length) return h('p', { className: 'dwf-rc-empty' }, t('card.track.empty'));
-        const rows = [];
-        phases.forEach((phase, index) => {
-          // The track is green up to and through every phase that settled cleanly.
-          const reached = index > 0 && phases[index - 1].status === 'completed';
-          if (index) rows.push(h('span', { key: 'link' + index, className: 'dwf-rc-link', 'data-done': reached ? '' : undefined, 'aria-hidden': true }));
-          const mark = phase.status === 'completed' ? CARD_GLYPH.check({ width: 10, height: 10, strokeWidth: 2.25 })
-            : phase.status === 'failed' ? CARD_GLYPH.cross({ width: 10, height: 10, strokeWidth: 2.25 })
-              : phase.status === 'stopped' ? CARD_GLYPH.stop({ width: 10, height: 10 }) : null;
-          const progress = t('card.phase.progress', { settled: phase.settled, total: phase.total });
-          rows.push(h('button', {
-            key: phase.key,
-            type: 'button',
-            className: 'dwf-rc-phase',
-            'data-status': phase.status,
-            'data-reach': reached ? '' : undefined,
-            'aria-pressed': filter === phase.key,
-            'aria-label': cardPhaseLabel(phase, t) + ', ' + cardStatusLabel(phase.status, t) + ', ' + progress,
-            title: t('card.track.filter'),
-            onClick: () => onPick(phase.key),
-          },
-          h('span', { className: 'dwf-rc-phase-dot' }, h('span', { className: 'dwf-rc-dot' }, mark)),
-          h('span', { className: 'dwf-rc-phase-name' }, cardPhaseLabel(phase, t)),
-          h('span', { className: 'dwf-rc-phase-count' }, progress)));
-        });
-        return h('div', { className: 'dwf-rc-track', role: 'group', 'aria-label': t('card.track.label') }, rows);
+      // Smooth, unless the user asked the system for less motion.
+      function cardMotion() {
+        return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
       }
 
-      function AgentChip({ member, selected, stopping, canStop, onPick, onStop, t }) {
+      // Scrolls the track by `left` pixels (a column for the arrow keys). Never throws: an engine
+      // without element scrolling keeps its place.
+      function cardScrollBy(track, left) {
+        if (!track) return;
+        try {
+          if (typeof track.scrollBy === 'function') track.scrollBy({ left, behavior: cardMotion() });
+          else track.scrollLeft += left;
+        } catch (error) { /* nothing to scroll */ }
+      }
+
+      // Brings one column of the track into view when it is not there; the page itself never moves.
+      function cardReveal(track, column) {
+        const box = track.getBoundingClientRect();
+        const rect = column.getBoundingClientRect();
+        const left = rect.left - box.left + track.scrollLeft;
+        const right = left + rect.width;
+        const view = track.scrollLeft + track.clientWidth;
+        if (left >= track.scrollLeft && right <= view) return;
+        try {
+          track.scrollTo({ left: Math.max(0, right > view ? right - track.clientWidth : left), behavior: cardMotion() });
+        } catch (error) { /* nothing to scroll */ }
+      }
+
+      // The chips a crowded phase keeps in view: running first, then failed, then stopped, the rest
+      // in their own order (CONTRACT §6.1).
+      const CARD_RANK = { running: 0, failed: 1, cancelled: 2, interrupted: 2, stopped: 2 };
+      function cardPinned(members) {
+        return members
+          .map((member, index) => ({ member, index, rank: member.status in CARD_RANK ? CARD_RANK[member.status] : 3 }))
+          .sort((left, right) => left.rank - right.rank || left.index - right.index)
+          .slice(0, CARD_PINNED)
+          .map((item) => item.member);
+      }
+
+      function AgentChip({ member, run, selected, stopping, canStop, onPick, onStop, t }) {
         const name = member.label || t('card.agent.unnamed');
         const state = cardStatusLabel(member.status, t);
-        return h('span', { className: 'dwf-rc-chip-wrap', 'data-status': member.status, 'data-selected': selected ? '' : undefined },
+        // Stop is offered in the tail, while the chip is hovered, for a running subagent with a
+        // session to interrupt: it never shares the tail with the red cross of a settled chip.
+        const stoppable = Boolean(canStop && member.status === 'running' && member.childId);
+        return h('span', { className: 'dwf-rc-chip-wrap', 'data-status': member.status, 'data-selected': selected ? '' : undefined, 'data-stoppable': stoppable ? '' : undefined },
           h('button', { type: 'button', className: 'dwf-rc-chip', 'aria-pressed': selected, title: name + ' \u00b7 ' + state, onClick: onPick },
-            h('span', { className: 'dwf-rc-avatar', 'data-tone': cardAvatar(member), 'aria-hidden': true }),
+            h(CardAvatar, { member, run }),
             h('span', { className: 'dwf-rc-chip-name' }, name),
-            h('span', { className: 'dwf-rc-chip-state' }, cardStateIcon(member.status))),
-          canStop && member.status === 'running' && member.childId
+            h('span', { className: 'dwf-rc-tail' },
+              h('span', { className: 'dwf-rc-chip-state' }, cardTailMark(member.status)),
+              h('span', { className: 'dwf-rc-chip-go' }, CARD_GLYPH.go({ width: 12, height: 12 })))),
+          stoppable
             ? h('button', {
               type: 'button', className: 'dwf-rc-stop', 'aria-busy': stopping, disabled: stopping,
               'aria-label': t('card.agent.stopFor', { name }), title: t('card.agent.stop'), onClick: onStop,
-            }, CARD_GLYPH.stop({ width: 12, height: 12 }))
+            }, CARD_GLYPH.stop({ width: 10, height: 10 }))
             : null);
       }
 
-      function AgentPanel({ member, phase, now, lang, canOpen, canStop, stopping, openError, onOpen, onStop, onClose, t }) {
+      // The chips a phase folded away: the first three of them stacked face over face, and how
+      // many there are. One click unfolds the whole phase in place.
+      function MoreRow({ members, run, onUnfold, t }) {
+        const faces = members.slice(0, 3).reverse();
+        return h('button', { type: 'button', className: 'dwf-rc-more', onClick: onUnfold },
+          h('span', { className: 'dwf-rc-more-faces' }, faces.map((member) => h(CardAvatar, { key: member.seq, member, run, mini: true }))),
+          h('span', null, t(members.length === 1 ? 'card.more.one' : 'card.more.other', { count: members.length })));
+      }
+
+      function PhaseTrack({ run, open, panel, stopping, canStop, unfolded, onUnfold, onPick, onStop, t, trackRef, fade, onScroll, onKeyDown }) {
+        const rows = [];
+        const started = (phase) => phase.status !== 'pending';
+        run.phases.forEach((phase, index) => {
+          // The line between two nodes: deeper once both ends have started, flowing amber into
+          // the node that runs now.
+          if (index) {
+            rows.push(h('span', {
+              key: 'link' + index, className: 'dwf-rc-link', 'aria-hidden': true,
+              'data-deep': started(run.phases[index - 1]) && started(phase) ? '' : undefined,
+              'data-flow': phase.status === 'running' ? '' : undefined,
+            }));
+          }
+          const members = phase.members;
+          const folded = open && members.length >= CARD_FOLD_FROM && !unfolded.has(phase.key);
+          const shown = folded ? cardPinned(members) : members;
+          const label = cardPhaseLabel(phase, t);
+          rows.push(h('div', { key: phase.key, className: 'dwf-rc-col', 'data-status': phase.status },
+            // The node states its phase; it is no control.
+            h('div', { className: 'dwf-rc-node', title: label },
+              h('span', { className: 'dwf-rc-lamp', 'aria-hidden': true }),
+              h('span', { className: 'dwf-rc-phase-name' }, label),
+              phase.total ? h('span', { className: 'dwf-rc-phase-count' }, t('card.phase.progress', { settled: phase.settled, total: phase.total })) : null),
+            open
+              ? h('div', { className: 'dwf-rc-stack' },
+                shown.map((member) => h(AgentChip, {
+                  key: member.seq, member, run, t,
+                  selected: panel === member.seq, stopping: stopping.has(member.seq), canStop,
+                  onPick: () => onPick(member), onStop: () => onStop(member),
+                })),
+                folded ? h(MoreRow, {
+                  key: 'more', run, t, onUnfold: () => onUnfold(phase.key),
+                  members: members.filter((member) => !shown.includes(member)),
+                }) : null)
+              : null));
+        });
+        return h('div', {
+          className: 'dwf-rc-track', role: 'group', 'aria-label': t('card.track.label'), tabIndex: 0,
+          ref: trackRef, 'data-fade': fade || undefined, onScroll, onKeyDown,
+        }, h('div', { className: 'dwf-rc-cols' }, rows));
+      }
+
+      function AgentPanel({ member, run, phase, now, lang, canOpen, canStop, stopping, openError, onOpen, onStop, onClose, t }) {
         const name = member.label || t('card.agent.unnamed');
         const start = Date.parse(member.startedAt || '');
         const end = Date.parse(member.endedAt || '');
@@ -2404,7 +2564,7 @@ select.dwf-input{cursor:pointer}
           : '';
         return h('div', { className: 'dwf-rc-panel', role: 'region', 'aria-label': t('card.agent.detailFor', { name }) },
           h('div', { className: 'dwf-rc-panel-head' },
-            h('span', { className: 'dwf-rc-avatar dwf-rc-avatar--large', 'data-tone': cardAvatar(member), 'aria-hidden': true }),
+            h(CardAvatar, { member, run }),
             h('span', { className: 'dwf-rc-panel-title' }, name),
             h('span', { className: 'dwf-rc-panel-state' }, cardStateIcon(member.status), cardStatusLabel(member.status, t)),
             h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: onClose }, CARD_GLYPH.close({ width: 12, height: 12 }))),
@@ -2535,13 +2695,7 @@ select.dwf-input{cursor:pointer}
           });
         }, [memoryKey]);
         const [panel, setPanel] = useState(null); // null | 'script' | the seq of a member
-        const [filter, setFilter] = useState(null); // the key of the one phase whose members are shown
         const pick = useCallback((value) => setPanel((prev) => (prev === value ? null : value)), []);
-        const pickPhase = useCallback((key) => {
-          setFilter((prev) => (prev === key ? null : key));
-          setPanel(null);
-        }, []);
-        const activeFilter = run.phases.some((phase) => phase.key === filter) ? filter : null;
 
         // ---- stopping and opening --------------------------------------------------------
         const alive = useRef(true);
@@ -2602,7 +2756,6 @@ select.dwf-input{cursor:pointer}
 
         // ---- what is on display ----------------------------------------------------------
         const all = members;
-        const shown = activeFilter === null ? all : (run.phases.find((phase) => phase.key === activeFilter) || { members: [] }).members;
         const selected = typeof panel === 'number' ? all.find((member) => member.seq === panel) || null : null;
         const selectedPhase = selected ? run.phases.find((phase) => phase.members.some((member) => member.seq === selected.seq)) || null : null;
         const nameOf = (seq) => {
@@ -2610,47 +2763,92 @@ select.dwf-input{cursor:pointer}
           return (member && member.label) || t('card.agent.unnamed');
         };
         const open = Boolean(openState.open);
+        // The chips a phase folded away open in place, per phase, for as long as the card is mounted.
+        const [unfolded, setUnfolded] = useState(() => new Set());
+        const onUnfold = useCallback((key) => setUnfolded((prev) => {
+          const next = new Set(prev);
+          next.add(key);
+          return next;
+        }), []);
+        // The track says which of its sides overflows (the stylesheet fades those), and brings the
+        // column that runs now into view whenever that changes.
+        const trackRef = useRef(null);
+        const [fade, setFade] = useState('');
+        const readFade = useCallback(() => {
+          const track = trackRef.current;
+          if (!track) return;
+          const left = track.scrollLeft > 1;
+          const right = track.scrollLeft + track.clientWidth < track.scrollWidth - 1;
+          const next = left && right ? 'left right' : left ? 'left' : right ? 'right' : '';
+          setFade((prev) => (prev === next ? prev : next));
+        }, []);
+        const runningAt = run.phases.findIndex((phase) => phase.status === 'running');
+        const hasTrack = run.phases.length > 0;
+        useEffect(() => {
+          const track = trackRef.current;
+          if (!track) return undefined;
+          readFade();
+          // A track that grows or shrinks overflows on other sides.
+          if (typeof ResizeObserver !== 'function') return undefined;
+          const observer = new ResizeObserver(readFade);
+          observer.observe(track);
+          return () => observer.disconnect();
+        }, [readFade, hasTrack]);
+        useEffect(readFade, [readFade, run.phases, open]);
+        useEffect(() => {
+          const track = trackRef.current;
+          const column = track ? track.querySelectorAll('.dwf-rc-col')[runningAt] : null;
+          if (track && column) cardReveal(track, column);
+        }, [runningAt]);
+        const onTrackKey = (event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          cardScrollBy(trackRef.current, event.key === 'ArrowLeft' ? -CARD_STEP : CARD_STEP);
+        };
         const onKeyDown = (event) => {
-          if (event.key !== 'Escape') return;
-          if (panel !== null) { setPanel(null); event.preventDefault(); return; }
-          if (activeFilter !== null) { setFilter(null); event.preventDefault(); }
+          if (event.key !== 'Escape' || panel === null) return;
+          setPanel(null);
+          event.preventDefault();
+        };
+        // The header folds the card as a whole; its own buttons keep their clicks, and a drag that
+        // only selected text is no click.
+        const pressedAt = useRef(null);
+        const onHeadClick = (event) => {
+          const down = pressedAt.current;
+          pressedAt.current = null;
+          if (event.target.closest('button')) return;
+          if (down && Math.abs(event.clientX - down[0]) + Math.abs(event.clientY - down[1]) > 6) return;
+          toggleOpen();
         };
 
-        return h('section', { className: 'dwf-rc', 'data-run-status': run.status, 'data-dwf-run': runId || undefined, 'aria-label': t('card.run.label', { name: run.name }), onKeyDown },
-          h('div', { className: 'dwf-rc-head' },
+        return h('section', { className: 'dwf-rc', 'data-run-status': run.status, 'data-open': open ? '' : undefined, 'data-dwf-run': runId || undefined, 'aria-label': t('card.run.label', { name: run.name }), onKeyDown },
+          h('div', { className: 'dwf-rc-head', onClick: onHeadClick, onPointerDown: (event) => { pressedAt.current = [event.clientX, event.clientY]; } },
             h('span', { className: 'dwf-rc-status-icon' }, cardStateIcon(run.status)),
             h('span', { className: 'dwf-rc-status' }, cardStatusLabel(run.status, t)),
             h('span', { className: 'dwf-rc-name', title: run.name }, run.name),
             h('span', { className: 'dwf-rc-counts' }, cardCounts(run, t)),
+            h('button', { type: 'button', className: 'dwf-rc-script', 'aria-pressed': panel === 'script', onClick: () => pick('script') },
+              CARD_GLYPH.script({ width: 12, height: 12 }), t('card.script.label')),
             h('button', {
-              type: 'button', className: 'dwf-rc-toggle', 'aria-expanded': open, 'aria-controls': open ? bodyId : undefined,
+              type: 'button', className: 'dwf-rc-toggle', 'aria-expanded': open, 'aria-controls': bodyId,
               'aria-label': open ? t('card.collapse') : t('card.expand'), onClick: toggleOpen,
             }, CARD_GLYPH.chevron({ className: 'dwf-rc-chevron' }))),
-          open
-            ? h('div', { className: 'dwf-rc-body', id: bodyId },
-              h(PhaseTrack, { phases: run.phases, filter: activeFilter, onPick: pickPhase, t }),
-              h('div', { className: 'dwf-rc-agents', role: 'group', 'aria-label': t('card.agents.label') },
-                h('span', { className: 'dwf-rc-chip-wrap', 'data-selected': panel === 'script' ? '' : undefined },
-                  h('button', { type: 'button', className: 'dwf-rc-chip', 'aria-pressed': panel === 'script', onClick: () => pick('script') },
-                    h('span', { className: 'dwf-rc-chip-icon' }, CARD_GLYPH.script({ width: 12, height: 12 })),
-                    h('span', { className: 'dwf-rc-chip-name' }, t('card.script.label')))),
-                shown.map((member) => h(AgentChip, {
-                  key: member.seq, member, t,
-                  selected: panel === member.seq, stopping: stopping.has(member.seq), canStop,
-                  onPick: () => pick(member.seq), onStop: () => stop(member),
-                })),
-                activeFilter !== null ? h('button', { type: 'button', className: 'dwf-rc-clear', onClick: () => setFilter(null) }, t('card.track.clear')) : null,
-                [...stopErrors].map(([seq, message]) => h('p', { key: seq, className: 'dwf-rc-alert', role: 'alert' },
-                  h('span', { className: 'dwf-rc-alert-text' }, t('card.agent.stopFailed', { name: nameOf(seq), message })),
-                  h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => dismissStopError(seq) }, CARD_GLYPH.close({ width: 12, height: 12 })))),
-              ),
-              panel === 'script' ? h(ScriptPanel, { run, timeline, cwd: props.cwd || sessionCwd, now, t, getLang, onClose: closePanel }) : null,
-              selected ? h(AgentPanel, {
-                key: selected.seq, member: selected, phase: selectedPhase, now, lang, t,
-                canOpen, canStop, stopping: stopping.has(selected.seq), openError,
-                onOpen: () => openChild(selected), onStop: () => stop(selected), onClose: closePanel,
-              }) : null)
-            : null);
+          h('div', { className: 'dwf-rc-body', id: bodyId },
+            run.phases.length
+              ? h(PhaseTrack, {
+                run, open, panel, stopping, canStop, unfolded, onUnfold, t, trackRef, fade,
+                onScroll: readFade, onKeyDown: onTrackKey, onPick: (member) => pick(member.seq), onStop: stop,
+              })
+              : h('p', { className: 'dwf-rc-empty' }, t('card.track.empty')),
+            [...stopErrors].map(([seq, message]) => h('p', { key: seq, className: 'dwf-rc-alert', role: 'alert' },
+              h('span', { className: 'dwf-rc-alert-text' }, t('card.agent.stopFailed', { name: nameOf(seq), message })),
+              h('button', { type: 'button', className: 'dwf-rc-panel-close', 'aria-label': t('card.close'), onClick: () => dismissStopError(seq) }, CARD_GLYPH.close({ width: 12, height: 12 })))),
+            panel === 'script' ? h(ScriptPanel, { run, timeline, cwd: props.cwd || sessionCwd, now, t, getLang, onClose: closePanel }) : null,
+            selected ? h(AgentPanel, {
+              key: selected.seq, member: selected, run, phase: selectedPhase, now, lang, t,
+              canOpen, canStop, stopping: stopping.has(selected.seq), openError,
+              onOpen: () => openChild(selected), onStop: () => stop(selected), onClose: closePanel,
+            }) : null));
       }
 
       // A render that throws gives the seat back to the official node instead of an empty row.

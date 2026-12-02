@@ -104,6 +104,28 @@
     '需求梳理', '方案设计', '实现改造', '自测验证', '文档更新', '翻译校对', '发布公告', '通知渠道', '归档复盘',
   ].map((title, index) => phase('value:' + index + ':' + title, title, 0, 0, index < 3 ? [member(index + 1, AGENTS[index], 'child-' + index, 'completed')] : index === 3 ? [member(5, '审校', 'child-x', 'running')] : [])) } } };
 
+  // A crowded phase: nine chips in one column, five kept in view and the rest folded into "还有 4 个".
+  const CROWD = { node: { key: 'workflow-run|run-8e44', kind: 'workflow-run', id: 'run-8e44', data: { name: 'release-notes', status: 'running', phases: [
+    phase('value:4:需求梳理', '需求梳理', 0, 0, [member(1, '需求分析员', 'child-1', 'completed')]),
+    phase('value:4:实现改造', '实现改造', 0, 0, [
+      member(2, '接口改造', 'child-i', 'completed'), member(3, '登录页', 'child-j', 'completed'), member(4, '导出页', 'child-k', 'completed'), member(5, '性能压测', 'child-l', 'failed'),
+      member(6, '撰写初稿', 'child-m', 'running'), member(7, '示例代码', 'child-n', 'running'), member(8, '文档站', 'child-o', 'completed'), member(9, '变更日志', 'child-p', 'completed'), member(10, '发布公告', 'child-q', 'completed'),
+    ]),
+  ] } } };
+  byRun['run-8e44'] = { runId: 'run-8e44', name: NAME, status: 'running', startedAt: ago(310), phases: [
+    tphase('phase-1', '需求梳理', 310, 262, [agent(1, '需求分析员', 'child-1', 'completed', 309, 264)]),
+    tphase('phase-2', '实现改造', 262, undefined, [
+      agent(2, '接口改造', 'child-i', 'completed', 261, 140), agent(3, '登录页', 'child-j', 'completed', 258, 122), agent(4, '导出页', 'child-k', 'completed', 250, 96),
+      agent(5, '性能压测', 'child-l', 'failed', 240, 150), agent(6, '撰写初稿', 'child-m', 'running', 41), agent(7, '示例代码', 'child-n', 'running', 12),
+      agent(8, '文档站', 'child-o', 'completed', 232, 101), agent(9, '变更日志', 'child-p', 'completed', 225, 88), agent(10, '发布公告', 'child-q', 'completed', 215, 70),
+    ]),
+  ], agents: [], log: [
+    { t: ago(309), message: '收集到的改动 27 条' },
+    { t: ago(261), message: '实现改造拆成 9 个子任务并行' },
+    { t: ago(150), message: 'Error: AGENT_START 压测环境不可用，其余任务继续' },
+    { t: ago(41), message: '开始撰写初稿' },
+  ] };
+
   // ---- Host routes (CONTRACT §4), answered from the data above ------------------------------
   // (`status` is passed apart from the body: a Timeline carries a `status` of its own.)
   const reply = (json, status = 200) => new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
@@ -192,7 +214,9 @@
   const LAYOUTS = {
     running: () => [bubble('帮我给最近的改动起草一份发布说明', 'user'), h(Card, { key: 'run', node: RUNNING.node })],
     'running-detail': () => [bubble('帮我给最近的改动起草一份发布说明', 'user'), h(Card, { key: 'run', node: RUNNING.node })],
-    'running-filter': () => [h(Card, { key: 'run', node: RUNNING.node })],
+    crowded: () => [bubble('把实现改造拆给九个子智能体一起做', 'user'), h(Card, { key: 'crowd', node: CROWD.node })],
+    'crowded-open': () => [bubble('把实现改造拆给九个子智能体一起做', 'user'), h(Card, { key: 'crowd', node: CROWD.node })],
+    folded: () => [bubble('帮我给最近的改动起草一份发布说明', 'user'), h(Card, { key: 'run', node: RUNNING.node })],
     'stop-failed': () => [h(Card, { key: 'run', node: RUNNING.node })],
     completed: () => [bubble('上周那份发布说明重新生成一下', 'user'), h(Card, { key: 'run', node: DONE.node })],
     failed: () => [bubble('再来一次，重点看登录', 'user'), h(Card, { key: 'run', node: FAILED.node })],
@@ -220,7 +244,6 @@
     await sleep(250);
   };
   const cardAt = (index) => document.querySelectorAll('.dwf-rc')[index];
-  const phaseNamed = (root, name) => Array.from(root.querySelectorAll('.dwf-rc-phase')).find((row) => row.querySelector('.dwf-rc-phase-name').textContent === name);
   const chipNamed = (root, name) => Array.from(root.querySelectorAll('.dwf-rc-chip-wrap')).find((chip) => chip.querySelector('.dwf-rc-chip-name').textContent === name);
   const buttonNamed = (root, name) => Array.from(root.querySelectorAll('button')).find((button) => button.textContent === name);
   const expand = async (root) => { if (root.querySelector('.dwf-rc-toggle').getAttribute('aria-expanded') !== 'true') { root.querySelector('.dwf-rc-toggle').click(); await sleep(50); } };
@@ -232,15 +255,19 @@
       let card = cardAt(0);
       if (scenario === 'running-detail') {
         chipNamed(card, '开发工程师').querySelector('.dwf-rc-chip').click();
-      } else if (scenario === 'running-filter') {
-        phaseNamed(card, '实现改造').click();
+      } else if (scenario === 'crowded-open') {
+        card.querySelector('.dwf-rc-more').click();
+        await sleep(50);
+        chipNamed(card, '发布公告').querySelector('.dwf-rc-chip').click();
+      } else if (scenario === 'folded') {
+        card.querySelector('.dwf-rc-toggle').click();
       } else if (scenario === 'stop-failed') {
         chipNamed(card, '开发工程师').querySelector('.dwf-rc-stop').click();
         await waitFor(() => document.querySelector('.dwf-rc-alert'), 'the stop failure');
         chipNamed(card, '测试工程师').querySelector('.dwf-rc-chip').click();
       } else if (scenario === 'completed') {
         await expand(card);
-        card.querySelector('.dwf-rc-chip').click();
+        card.querySelector('.dwf-rc-script').click();
         await waitFor(() => buttonNamed(card, '查看脚本原文'), 'the saved workflow');
         buttonNamed(card, '查看脚本原文').click();
       } else if (scenario === 'failed') {
@@ -248,7 +275,7 @@
         chipNamed(card, '架构师').querySelector('.dwf-rc-chip').click();
       } else if (scenario === 'no-timeline') {
         await expand(card);
-        card.querySelector('.dwf-rc-chip').click();
+        card.querySelector('.dwf-rc-script').click();
       } else if (scenario === 'timeline') {
         await expand(cardAt(1));
         await expand(cardAt(2));

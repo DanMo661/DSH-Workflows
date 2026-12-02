@@ -25,8 +25,8 @@ const END = '// @@card-section-end@@';
 // Names of the factory scope the section may use; client.js defines them all before the marker.
 const FACTORY_NAMES = ['React', 'ReactDOM', 'h', 'useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'API', 'RUNS_LIMIT', 'NS', 'PLUGIN_ID', 'TIMELINE_POLL_MS'];
 const EXPORTS = [
-  'CARD_DICTS', 'CARD_CSS', 'CARD_SLOT', 'CARD_KEY', 'CARD_PRIORITY', 'CARD_POLL_MS', 'CARD_TONES', 'NS',
-  'installRunCard', 'WorkflowRunCard', 'cardRun', 'cardRunId', 'cardAvatar', 'cardDuration',
+  'CARD_DICTS', 'CARD_CSS', 'CARD_SLOT', 'CARD_KEY', 'CARD_PRIORITY', 'CARD_POLL_MS', 'CARD_TONES', 'CARD_PINNED', 'CARD_FOLD_FROM', 'CARD_STEP', 'NS',
+  'installRunCard', 'WorkflowRunCard', 'cardRun', 'cardRunId', 'cardAvatar', 'cardMemberKey', 'cardPinned', 'cardCounts', 'cardDuration',
 ];
 const HELPERS_START = 'class ApiError extends Error {';
 const HELPERS_END = 'const displayDefault =';

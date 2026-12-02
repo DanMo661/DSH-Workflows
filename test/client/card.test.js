@@ -76,10 +76,21 @@ let moduleCache = null;
 afterEach(async () => { if (env) { const current = env; env = undefined; await current.dispose(); } });
 const mod = () => moduleCache || (moduleCache = loadModule({ pollMs: POLL_MS }));
 const open = async (options, props) => { env = createCardEnv({ module: mod(), pollMs: POLL_MS, routes: { timeline: () => ({ json: TIMELINE }) }, ...options }); await env.mount({ node: NODE, ...props }); return env; };
-const phaseRows = (root = env.q('.dwf-rc-track')) => env.qa('.dwf-rc-phase', root).map((row) => ({
-  name: env.text(row.querySelector('.dwf-rc-phase-name')), count: env.text(row.querySelector('.dwf-rc-phase-count')), status: row.getAttribute('data-status'), pressed: row.getAttribute('aria-pressed'),
+// One row per phase column: the node's name and count (null when the phase observed no member yet) and its status.
+const phaseRows = (root = env.q('.dwf-rc-track')) => env.qa('.dwf-rc-col', root).map((row) => ({
+  name: env.text(row.querySelector('.dwf-rc-phase-name')),
+  count: row.querySelector('.dwf-rc-phase-count') ? env.text(row.querySelector('.dwf-rc-phase-count')) : null,
+  status: row.getAttribute('data-status'),
 }));
-const chips = () => env.qa('.dwf-rc-agents .dwf-rc-chip-wrap').map((chip) => chip.querySelector('.dwf-rc-chip-name').textContent);
+// Every chip of the track in order, then the chips of each column on their own (a column is a phase).
+const chips = () => env.qa('.dwf-rc-chip-wrap .dwf-rc-chip-name').map((name) => name.textContent);
+const columnChips = () => env.qa('.dwf-rc-col').map((col) => env.qa('.dwf-rc-chip-name', col).map((name) => name.textContent));
+// The chip button of a named subagent: the thing that opens its detail.
+const chipOf = (label) => {
+  const wrap = env.qa('.dwf-rc-chip-wrap').find((chip) => chip.querySelector('.dwf-rc-chip-name').textContent === label);
+  return wrap ? wrap.querySelector('.dwf-rc-chip') : undefined;
+};
+const scriptChip = () => env.q('.dwf-rc-head .dwf-rc-script');
 const facts = (panel) => Object.fromEntries(env.qa('dt', panel).map((term, index) => [term.textContent, env.qa('dd', panel)[index].textContent]));
 const stampOf = (iso, locale = 'zh') => new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 // Absence is asserted as a boolean: a failing strictEqual on an HTMLElement dumps its React tree.
@@ -201,10 +212,13 @@ it('zh and en carry exactly the same card keys, all non-empty, with matching pla
 
 it('spliced into the current client.js, the section leaves the page whole and passes the page guards', () => {
   if (CLIENT_SOURCE.includes(SPLICE.MARKER)) {
-    assert.ok(true, 'client.js already carries the card section; the guards above run on the real thing');
+    // The cut in client.js is exactly this section: swapping it for the staged one changes nothing.
+    assert.equal(SPLICE.splice(CLIENT_SOURCE, sectionSource(), { replace: true }), CLIENT_SOURCE, 'client.js carries the staged section, dictionary, stylesheet and call as they are');
     return;
   }
   const out = SPLICE.splice(CLIENT_SOURCE, sectionSource());
+  // Lifting the cut out gives the page back as it was.
+  assert.equal(SPLICE.unsplice(out), CLIENT_SOURCE, 'unsplice() is the exact inverse of splice()');
   // The same split locale.test.js makes: code without the two data blocks.
   const dictsStart = out.indexOf('const DICTS = {');
   const cssStart = out.indexOf('const CSS = `');
@@ -263,6 +277,33 @@ it('spliced into the current client.js, the section leaves the page whole and pa
   assert.ok(spliced.css.includes('.dwf-rc{') && spliced.css.includes('.dwf-page{'), 'the one stylesheet carries the card and the page');
   assert.ok(!plain.css.includes('.dwf-rc{'), 'the stylesheet without the splice has no card rules');
   assert.equal(globalThis.document.head.querySelector('style[data-plugin="dsh-workflows"]'), null, 'both applies cleaned up their style');
+});
+
+it('--replace swaps an earlier cut for the staged one and touches nothing else; replacing twice is the same file', () => {
+  const section = sectionSource();
+  const base = CLIENT_SOURCE.includes(SPLICE.MARKER) ? SPLICE.unsplice(CLIENT_SOURCE) : CLIENT_SOURCE;
+  // An earlier cut of an earlier staging: another word, another rule, another constant.
+  const earlier = SPLICE.splice(base, section
+    .replace("'card.close': 'Close',", "'card.close': 'Dismiss',")
+    .replace('.dwf-rc-body{margin-top:8px}', '.dwf-rc-body{margin-top:6px}')
+    .replace('const CARD_TICK_MS = 1000;', 'const CARD_TICK_MS = 1500;'));
+  const current = SPLICE.splice(base, section);
+  assert.notEqual(earlier, current, 'the earlier cut differs');
+  // A cut from before the stylesheet travelled inside its own markers (how client.js looked then).
+  const legacy = earlier.replace('/* @@card-css-begin@@ */\n', '').replace('/* @@card-css-end@@ */\n', '');
+  for (const stale of [earlier, legacy]) {
+    const swapped = SPLICE.splice(stale, section, { replace: true });
+    assert.equal(swapped, current, 'the same file as a first cut of the same section');
+    assert.equal(SPLICE.splice(swapped, section, { replace: true }), swapped, 'replacing again changes nothing');
+    assert.equal(SPLICE.unsplice(swapped), base, 'the rest of the page is as it was before any cut');
+  }
+  // Without --replace an earlier cut is refused, never doubled.
+  assert.throws(() => SPLICE.splice(earlier, section), /already carries the card section/);
+  // The check after a splice refuses a doubled entry or a doubled call.
+  assert.throws(() => SPLICE.check(current.replace("      'card.close': 'Close',", "      'card.close': 'Close',\n      'card.close': 'Again',")), /card\.close twice in en/);
+  const call = 'installRunCard(ctx, { openSession, canOpenSession })';
+  assert.throws(() => SPLICE.check(current.replace(call, call + '; ' + call)), /the call of installRunCard is in client\.js 2 times/);
+  assert.equal(SPLICE.check(current), true);
 });
 
 it('every key the section asks for exists, every dictionary key is asked for, and no other dotted literal is spelled', () => {
@@ -400,28 +441,56 @@ it('phases without a phase name share one bucket, empty phases follow the run, a
   assert.equal(mod().cardRun(null, null).phases.length, 0);
 });
 
-it('the run id is the node id (the engine runId), and avatars are fixed per child id, else per seq', () => {
+it('the run id is the node id (the engine runId), and the palette is nine Host tokens taken in the order of first appearance', () => {
   assert.equal(mod().cardRunId(NODE), RUN_ID);
   assert.equal(mod().cardRunId({ key: 'only-a-key' }), 'only-a-key');
   assert.equal(mod().cardRunId(null), '');
-  const avatar = mod().cardAvatar;
   const { css } = splitSection(sectionSource());
   const tones = [...css.matchAll(/\.dwf-rc-avatar\[data-tone='(\d)'\]\{background:var\((--dsw-alias-[a-z0-9-]+)\)\}/g)].map((match) => [Number(match[1]), match[2]]);
+  assert.equal(mod().CARD_TONES, 9, 'the nine colours of ZCode\'s palette');
   assert.deepEqual(tones.map(([tone]) => tone), Array.from({ length: mod().CARD_TONES }, (_, index) => index), 'one Host-token colour per tone, in order');
   assert.equal(new Set(tones.map(([, token]) => token)).size, mod().CARD_TONES, 'every tone is its own token');
   for (const [, token] of tones) assert.ok(HOST_TOKENS.includes(token), token + ' is a shipped token');
-  assert.equal(avatar(member(1, 'a', 'child-1')), avatar(member(9, 'b', 'child-1')), 'the same child id keeps its colour');
-  assert.equal(avatar(member(1, 'a', undefined)), avatar(member(1, 'b', null)), 'without a child id the seq decides');
-  assert.notEqual(avatar(member(1, 'a', undefined)), avatar(member(2, 'a', undefined)), 'another seq, another colour');
-  // Eight child ids spread over several tones (not all the same one).
-  const colours = new Set(Array.from({ length: 40 }, (_, index) => avatar(member(index, '', 'child-' + index))));
-  assert.ok(colours.size >= 4, 'the palette is used: ' + colours.size);
-  assert.ok([...colours].every((tone) => tone >= 0 && tone < mod().CARD_TONES), 'tones stay inside the palette');
+  assert.ok(!tones.some(([, token]) => /error/.test(token)), 'no error tone in the palette: a colour never reads as a status');
+  // The three subagents of the run, in the order they first show up.
+  const run = mod().cardRun(NODE.data, null);
+  assert.deepEqual(run.phases.flatMap((phase) => phase.members).map((member) => mod().cardAvatar(run, member)), [0, 1, 2]);
+  assert.equal(mod().cardAvatar(null, member(1, 'a', 'child-1')), 0, 'a member of a run that is not known gets the first colour');
   assert.equal(mod().cardDuration(0), '0:00');
   assert.equal(mod().cardDuration(65430), '1:05');
   assert.equal(mod().cardDuration(654300), '10:54');
   assert.equal(mod().cardDuration(3725000), '1:02:05');
   assert.equal(mod().cardDuration(-5), '0:00');
+});
+
+it('one subagent, one colour and one count, in every phase it shows up in; known by its child id, else by its label; the palette wraps after nine', () => {
+  const rows = (run) => run.phases.flatMap((phase) => phase.members);
+  const toneOf = (run, seq) => mod().cardAvatar(run, rows(run).find((member) => member.seq === seq));
+  // 乙 has a row in two phases: the second colour in both, and one subagent in the count.
+  const shared = mod().cardRun({ name: 'x', status: 'running', phases: [
+    { key: 'a', phase: '一', members: [member(1, '甲', 'c-1'), member(2, '乙', 'c-2')] },
+    { key: 'b', phase: '二', members: [member(3, '丙', 'c-3'), member(4, '乙', 'c-2', 'running')] },
+  ] }, null);
+  assert.deepEqual([1, 2, 3, 4].map((seq) => toneOf(shared, seq)), [0, 1, 2, 1]);
+  assert.equal(shared.agents, 3, '乙 is counted once');
+  assert.equal(shared.working, 1, 'and once as the one that runs');
+  // No child id: the label is the subagent, and the label it had before its id arrived is the same one.
+  const labelled = mod().cardRun({ name: 'x', status: 'running', phases: [{ key: 'a', phase: '一', members: [
+    member(1, '丁'), { seq: 2, label: '丁', childId: 'c-4', status: 'running' }, member(3, '戊', undefined, 'running'), member(4, '戊', undefined, 'running'),
+  ] }] }, null);
+  assert.deepEqual([1, 2, 3, 4].map((seq) => toneOf(labelled, seq)), [0, 0, 1, 1]);
+  assert.equal(labelled.agents, 2, '丁 with or without its id is one subagent, and 戊 without an id is one');
+  assert.equal(labelled.working, 2);
+  // Unnamed, without an id or a label: one apiece, by seq.
+  const nameless = mod().cardRun({ name: 'x', status: 'running', phases: [{ key: 'a', phase: '一', members: [member(1, '', undefined, 'running'), member(2, '', undefined, 'running')] }] }, null);
+  assert.deepEqual([1, 2].map((seq) => toneOf(nameless, seq)), [0, 1]);
+  assert.equal(nameless.agents, 2);
+  // The tenth subagent takes the first colour again.
+  const many = mod().cardRun({ name: 'x', status: 'completed', phases: [{ key: 'a', phase: '一', members: Array.from({ length: 11 }, (_, index) => member(index + 1, 'm' + index, 'c-' + index)) }] }, null);
+  assert.deepEqual([0, 8, 9, 10].map((index) => mod().cardAvatar(many, many.phases[0].members[index])), [0, 8, 0, 1], 'index % 9');
+  assert.equal(many.agents, 11);
+  assert.equal(many.working, 0);
+  assert.equal(mod().cardMemberKey(null), '');
 });
 
 // ---- the seat ---------------------------------------------------------------------------------
@@ -477,7 +546,7 @@ it('remote.subagents is read only through an inject that names it: without the s
   await env.mount({ node: NODE });
   assert.equal(env.text(env.q('.dwf-rc-status')), '运行中', 'the card renders on the node facts alone');
   assert.equal(env.qa('.dwf-rc-stop').length, 0, 'no Stop without the namespace');
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   absent(env.button('停止', env.q('.dwf-rc-panel')), 'nor in the detail');
   assert.deepEqual(strict.errors, [], 'nothing was read without inject');
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
@@ -571,33 +640,52 @@ it('an earlier entry that keeps the workflow-run seat makes the card stand back;
 
 // ---- the card ---------------------------------------------------------------------------------
 
-it('a running run is expanded by default: status, name, counts, the phase track and one chip per subagent', async () => withNow(T0 + 130000, async () => {
+it('a running run is expanded by default: status, name, counts, and a track where every chip sits in the column of its own phase', async () => withNow(T0 + 130000, async () => {
   await open({});
   const root = env.q('section.dwf-rc');
   assert.equal(root.getAttribute('data-run-status'), 'running');
   assert.equal(root.getAttribute('data-dwf-run'), RUN_ID);
+  assert.equal(root.hasAttribute('data-open'), true, 'expanded');
   assert.equal(env.text(root.querySelector('.dwf-rc-status')), '运行中');
   assert.equal(env.text(root.querySelector('.dwf-rc-name')), 'release-notes');
-  assert.equal(env.text(root.querySelector('.dwf-rc-counts')), '3 个阶段 · 3 个子代理');
+  assert.equal(env.text(root.querySelector('.dwf-rc-counts')), '3 个阶段 · 1 个子智能体工作中', 'the distinct subagent at work, while there is one');
   assert.equal(root.querySelector('.dwf-rc-toggle').getAttribute('aria-expanded'), 'true');
   assert.deepEqual(phaseRows(), [
-    { name: '收集改动', count: '1/1', status: 'completed', pressed: 'false' },
-    { name: '归纳主题', count: '1/1', status: 'completed', pressed: 'false' },
-    { name: '撰写初稿', count: '0/1', status: 'running', pressed: 'false' },
+    { name: '收集改动', count: '1/1', status: 'completed' },
+    { name: '归纳主题', count: '1/1', status: 'completed' },
+    { name: '撰写初稿', count: '0/1', status: 'running' },
   ]);
-  assert.equal(env.qa('.dwf-rc-link').length, 2, 'track lines between the phases');
-  assert.deepEqual(env.qa('.dwf-rc-link').map((link) => link.hasAttribute('data-done')), [true, true], 'the track is green up to the running phase');
-  // The first chip is the script, then one per subagent in seq order.
-  assert.deepEqual(chips(), ['脚本', '改动收集', '主题归纳', '撰稿']);
-  // Each chip wears its member's tone (a Host-token colour in the stylesheet).
-  const tones = env.qa('.dwf-rc-agents .dwf-rc-avatar').map((dot) => dot.getAttribute('data-tone'));
-  assert.deepEqual(tones, [String(mod().cardAvatar(member(1, '', 'child-1'))), String(mod().cardAvatar(member(2, '', 'child-2'))), String(mod().cardAvatar(member(3, '', 'child-3')))]);
-  // Two different subagents differ here (child-1 and child-3 hash to different tones).
-  assert.notEqual(tones[0], tones[2]);
-  absent(env.q('.dwf-rc-agents .dwf-rc-avatar[style]'), 'no inline style: the colour is a stylesheet rule');
-  // Only the running chip offers Stop.
+  // Each chip is in the column of its phase, in start order; the Script chip sits in the header.
+  assert.deepEqual(columnChips(), [['改动收集'], ['主题归纳'], ['撰稿']]);
+  assert.deepEqual(chips(), ['改动收集', '主题归纳', '撰稿']);
+  assert.equal(env.text(scriptChip()), '脚本');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 3, 'no other chip in the track');
+  // The lines between the nodes: deeper once both ends started, flowing into the node that runs.
+  assert.deepEqual(env.qa('.dwf-rc-link').map((link) => [link.hasAttribute('data-deep'), link.hasAttribute('data-flow')]), [[true, false], [true, true]]);
+  // Each avatar wears its subagent's colour, a palette colour of the stylesheet (never an inline style).
+  const run = mod().cardRun(NODE.data, TIMELINE);
+  const tones = env.qa('.dwf-rc-chip-wrap .dwf-rc-avatar[data-tone]').map((face) => face.getAttribute('data-tone'));
+  assert.deepEqual(tones, ['0', '1', '2']);
+  assert.deepEqual(run.phases.flatMap((phase) => phase.members).map((member) => String(mod().cardAvatar(run, member))), tones);
+  absent(env.q('.dwf-rc-avatar[style]'), 'no inline style: the colour is a stylesheet rule');
+  // The face follows the status: a blink while running, the green badge once completed.
+  assert.deepEqual(env.qa('.dwf-rc-chip-wrap .dwf-rc-avatar').map((face) => face.getAttribute('data-face')), ['completed', 'completed', 'running']);
+  assert.equal(env.qa('.dwf-rc-badge').length, 2, 'the two settled chips wear the badge');
+  assert.equal(env.qa('.dwf-rc-eye').length, 6, 'two eyes per face');
+  // The tail: a spinner while running, nothing once completed; the arrow only stands by.
+  assert.deepEqual(env.qa('.dwf-rc-chip-wrap').map((chip) => [Boolean(chip.querySelector('.dwf-rc-chip-state .dwf-spinner')), Boolean(chip.querySelector('.dwf-rc-chip-state svg'))]), [[false, false], [false, false], [true, false]]);
+  assert.equal(env.qa('.dwf-rc-chip-go svg').length, 3);
+  // Only the running chip offers Stop, in its own tail.
   assert.equal(env.qa('.dwf-rc-stop').length, 1);
   assert.equal(env.qa('.dwf-rc-stop')[0].getAttribute('aria-label'), '停止 撰稿');
+  assert.equal(env.q('.dwf-rc-stop').closest('.dwf-rc-chip-wrap').getAttribute('data-stoppable'), '');
+  // The track takes focus for its arrow keys and says what it is.
+  const track = env.q('.dwf-rc-track');
+  assert.equal(track.getAttribute('tabindex'), '0');
+  assert.equal(track.getAttribute('role'), 'group');
+  assert.equal(track.getAttribute('aria-label'), '工作流阶段：按左右方向键滚动');
+  assert.equal(track.hasAttribute('data-fade'), false, 'nothing overflows in jsdom: no fade');
+
   // The timeline was asked for by the node id.
   assert.deepEqual(env.calls.map((call) => [call.route, call.query.get('runId')]), [['/api/dsh-workflows/timeline', RUN_ID]]);
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
@@ -607,12 +695,11 @@ it('without timeline data (not_found) the node facts alone are shown, and nothin
   await open({ routes: { timeline: () => NOT_FOUND } });
   assert.equal(env.text(env.q('.dwf-rc-status')), '运行中');
   assert.deepEqual(phaseRows().map((row) => row.name), ['收集改动', '归纳主题', '撰写初稿']);
-  assert.deepEqual(chips(), ['脚本', '改动收集', '主题归纳', '撰稿']);
+  assert.deepEqual(columnChips(), [['改动收集'], ['主题归纳'], ['撰稿']], 'each in the column of its phase, from the node alone');
   absent(env.q('.dwf-rc-alert'));
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   assert.equal(env.text(env.q('.dwf-rc-note')), '这次运行没有时间线数据。');
-  const panel = env.qa('.dwf-rc-chip')[3];
-  await env.click(panel);
+  await env.click(chipOf('撰稿'));
   assert.deepEqual(facts(env.q('.dwf-rc-panel')), { 所属阶段: '撰写初稿', 状态: '运行中' }, 'no start or duration without the timeline');
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 }));
@@ -635,11 +722,12 @@ it('the timeline is polled while running and the poll stops when the run ends', 
   assert.equal(env.q('.dwf-rc').getAttribute('data-run-status'), 'completed');
   assert.equal(env.text(env.q('.dwf-rc-status')), '已完成');
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'true', 'an untouched card stays as it was when the run ends');
-  // Remounting the finished node elsewhere (no choice remembered for it) is collapsed.
+  // Remounting the finished node elsewhere (no choice remembered for it) is folded: the track alone.
   await env.unmount();
   await env.mount({ node: DONE });
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'false');
-  absent(env.q('.dwf-rc-track'));
+  assert.equal(phaseRows().length, 5, 'folded, the track stays');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 0, 'and not one chip is rendered');
 });
 
 it('the timeline ending first updates the header while the node still says running', async () => {
@@ -648,8 +736,9 @@ it('the timeline ending first updates the header while the node still says runni
   assert.equal(env.text(env.q('.dwf-rc-status')), '运行中');
   timeline = DONE_TIMELINE;
   await env.waitFor(() => env.text(env.q('.dwf-rc-status')) === '已完成');
-  assert.equal(env.text(env.q('.dwf-rc-counts')), '5 个阶段 · 4 个子代理', 'declared phases count once the timeline has them');
-  assert.deepEqual(phaseRows().map((row) => row.count), ['1/1', '1/1', '1/1', '1/1', '0/0']);
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '5 个阶段 · 4 个子智能体', 'declared phases count once the timeline has them');
+  assert.deepEqual(phaseRows().map((row) => row.count), ['1/1', '1/1', '1/1', '1/1', null], 'a phase that observed no member yet shows no count');
+  assert.deepEqual(env.qa('.dwf-rc-link').map((link) => [link.hasAttribute('data-deep'), link.hasAttribute('data-flow')]), [[true, false], [true, false], [true, false], [true, false]], 'every line is deep once both ends started; none flows once nothing runs');
 });
 
 it('a timeline the Host does not have is not polled; a change of the node status reads it once more, and then no more', async () => {
@@ -696,10 +785,21 @@ it('collapse and expand is the user choice and is remembered for the node in the
   await env.click(env.q('.dwf-rc-toggle'));
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'false');
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-label'), '展开工作流运行');
-  absent(env.q('.dwf-rc-body'));
+  assert.equal(env.q('.dwf-rc').hasAttribute('data-open'), false);
+  // Folded, the card is the track alone: the nodes stay, not one chip is rendered.
+  present(env.q('.dwf-rc-body'), 'the body stays');
+  assert.equal(phaseRows().length, 3, 'the track stays');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 0, 'and no chip is rendered');
+  absent(env.q('.dwf-rc-stack'));
+  // The Script chip of the header still opens the log.
+  await env.click(scriptChip());
+  assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '脚本日志');
+  await env.click(env.q('.dwf-rc-panel-close'));
+  absent(env.q('.dwf-rc-panel'));
   // A re-render with fresh node data keeps the choice.
   await env.setProps({ node: { ...NODE, data: { ...NODE.data } } });
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 0);
   // So does a remount (the virtualized flow remounts rows), even though the run is still running.
   await env.unmount();
   await env.mount({ node: NODE });
@@ -707,6 +807,7 @@ it('collapse and expand is the user choice and is remembered for the node in the
   await env.click(env.q('.dwf-rc-toggle'));
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'true');
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-label'), '收起工作流运行');
+  assert.deepEqual(columnChips(), [['改动收集'], ['主题归纳'], ['撰稿']], 'and the chips are back under their nodes');
   // Another session's node with the same run id starts fresh: running means expanded.
   await env.unmount();
   await env.mount({ node: NODE, sessionId: 'session-other' });
@@ -715,6 +816,34 @@ it('collapse and expand is the user choice and is remembered for the node in the
   await env.unmount();
   await env.mount({ node: DONE, sessionId: 'session-third' });
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-expanded'), 'false');
+});
+
+it('clicking the header folds and unfolds the card; its buttons keep their own clicks, and a text selection is no click', async () => {
+  await open({});
+  const isOpen = () => env.q('.dwf-rc').hasAttribute('data-open');
+  const fire = async (target, type, init) => {
+    await harness.act(async () => { target.dispatchEvent(new globalThis.window.MouseEvent(type, { bubbles: true, cancelable: true, ...init })); });
+    await env.flush();
+  };
+  assert.equal(isOpen(), true);
+  await env.click(env.q('.dwf-rc-name'));
+  assert.equal(isOpen(), false, 'a click on the name folds the card');
+  await env.click(env.q('.dwf-rc-status'));
+  assert.equal(isOpen(), true, 'a click on the status unfolds it');
+  await env.click(scriptChip());
+  assert.equal(isOpen(), true, 'the Script chip opens its panel and leaves the fold alone');
+  assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '脚本日志');
+  await env.click(env.q('.dwf-rc-toggle'));
+  assert.equal(isOpen(), false, 'one fold: the toggle handles its own click, the header does not add one');
+  assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '脚本日志', 'and the open panel stays');
+  // A press at one spot and a release far away only selected text: that is no click.
+  const head = env.q('.dwf-rc-head');
+  await fire(head, 'pointerdown', { clientX: 10, clientY: 10 });
+  await fire(head, 'click', { clientX: 90, clientY: 10 });
+  assert.equal(isOpen(), false, 'still folded');
+  await fire(head, 'pointerdown', { clientX: 10, clientY: 10 });
+  await fire(head, 'click', { clientX: 12, clientY: 11 });
+  assert.equal(isOpen(), true, 'a click in place unfolds');
 });
 
 it('a finished, failed, stopped and interrupted run reads 已完成 / 失败 / 已停止 / 已中断 with the matching marks', async () => {
@@ -730,67 +859,184 @@ it('a finished, failed, stopped and interrupted run reads 已完成 / 失败 / �
     assert.equal(env.qa('.dwf-rc-stop').length, 0, 'nothing to stop in a finished run');
     assert.equal(root.querySelector('.dwf-rc-toggle').getAttribute('aria-expanded'), 'false', 'a run first seen finished is collapsed');
     await env.click(env.q('.dwf-rc-toggle'));
-    assert.equal(phaseRows()[0].status, status === 'failed' ? 'failed' : status === 'completed' ? 'completed' : 'stopped');
-    assert.equal(env.q('.dwf-rc-phase svg') !== null, true, 'a settled phase has a mark');
-    assert.equal(env.q('.dwf-rc-agents .dwf-rc-chip-state svg') !== null, true, 'a settled chip has a mark');
+    const settled = status === 'failed' ? 'failed' : status === 'completed' ? 'completed' : 'stopped';
+    assert.equal(phaseRows()[0].status, settled);
+    // The lamp of the node carries the status in its column; the chip says it at its tail and on its face.
+    assert.equal(env.q('.dwf-rc-col').getAttribute('data-status'), settled);
+    assert.equal(env.qa('.dwf-rc-chip-state svg').length, status === 'completed' ? 0 : 1, 'a settled chip wears the red cross, unless it completed');
+    assert.equal(env.qa('.dwf-rc-badge').length, status === 'completed' ? 1 : 0, 'the green badge of a completion');
+    assert.equal(env.q('.dwf-rc-chip-wrap .dwf-rc-avatar').getAttribute('data-face'), status === 'completed' ? 'completed' : 'failed', 'crossed eyes for a failure or a stop');
+    assert.equal(env.qa('.dwf-rc-stack').length, 1, 'expanded again');
     await env.dispose();
     env = undefined;
   }
 });
 
-it('clicking a phase shows only its subagents; clicking it again, the clear chip or Escape shows all', async () => {
+it('the phase node is no control: clicking it changes nothing, and Escape only closes an open detail', async () => {
   await open({});
-  const [first, , third] = env.qa('.dwf-rc-phase');
-  await env.click(third);
-  assert.equal(third.getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(chips(), ['脚本', '撰稿']);
-  assert.equal(env.text(env.q('.dwf-rc-clear')), '全部子智能体');
-  await env.click(env.q('.dwf-rc-clear'));
-  assert.equal(chips().length, 4);
-  await env.click(first);
-  assert.deepEqual(chips(), ['脚本', '改动收集']);
-  await env.click(first);
-  assert.equal(chips().length, 4, 'a second click on the phase clears the filter');
-  absent(env.q('.dwf-rc-clear'));
-  await env.click(third);
-  await env.press(env.q('.dwf-rc'), 'Escape');
-  assert.equal(chips().length, 4, 'Escape clears the filter');
-  // Escape closes an open detail first.
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  const nodes = env.qa('.dwf-rc-node');
+  assert.equal(nodes.length, 3);
+  for (const node of nodes) {
+    assert.equal(node.tagName, 'DIV', 'not a button');
+    assert.equal(node.closest('button'), null, 'and not inside one');
+    assert.equal(node.hasAttribute('role'), false);
+    assert.equal(node.hasAttribute('tabindex'), false);
+    assert.equal(node.hasAttribute('aria-pressed'), false);
+    assert.equal(node.getAttribute('title'), env.text(node.querySelector('.dwf-rc-phase-name')), 'the full name is its tooltip');
+  }
+  const before = JSON.stringify(columnChips());
+  for (const node of nodes) await env.click(node);
+  assert.equal(JSON.stringify(columnChips()), before, 'every chip is still where it was');
+  assert.equal(env.q('.dwf-rc').hasAttribute('data-open'), true, 'and the card is still open');
+  assert.equal(env.qa('.dwf-rc-track button').length, 4, 'the track holds no button but its three chips and the one Stop');
+  absent(env.q('.dwf-rc-panel'));
+  // Escape closes an open detail; with none open it does nothing.
+  await env.click(chipOf('撰稿'));
   assert.equal(env.qa('.dwf-rc-panel').length, 1);
   await env.press(env.q('.dwf-rc'), 'Escape');
   absent(env.q('.dwf-rc-panel'));
+  await env.press(env.q('.dwf-rc'), 'Escape');
+  assert.equal(env.q('.dwf-rc').hasAttribute('data-open'), true);
+  assert.deepEqual(chips(), ['改动收集', '主题归纳', '撰稿']);
+});
+
+it('Stop is only ever in the tail of a running chip with a session; a failed or stopped chip wears the red cross and no Stop', async () => {
+  const MIXED = { ...NODE, data: { name: 'mixed', status: 'running', phases: [{ key: 'value:4:实现改造', phase: '实现改造', members: [
+    member(1, '失败者', 'child-a', 'failed'), member(2, '被停者', 'child-b', 'cancelled'), member(3, '跑着', 'child-c', 'running'), member(4, '没会话', undefined, 'running'),
+  ] }] } };
+  await open({ routes: { timeline: () => NOT_FOUND } });
+  await env.setProps({ node: MIXED });
+  // status | stoppable | a Stop button | a cross at the tail | the face | the green badge
+  assert.deepEqual(env.qa('.dwf-rc-chip-wrap').map((wrap) => [
+    wrap.getAttribute('data-status'), wrap.hasAttribute('data-stoppable'), Boolean(wrap.querySelector('.dwf-rc-stop')),
+    Boolean(wrap.querySelector('.dwf-rc-chip-state svg')), wrap.querySelector('.dwf-rc-avatar').getAttribute('data-face'), Boolean(wrap.querySelector('.dwf-rc-badge')),
+  ]), [
+    ['failed', false, false, true, 'failed', false],
+    ['cancelled', false, false, true, 'failed', false],
+    ['running', true, true, false, 'running', false],
+    ['running', false, false, false, 'running', false],
+  ]);
+  assert.equal(env.q('.dwf-rc-stop').closest('.dwf-rc-chip'), null, 'the Stop button sits beside the chip button: stopping is not opening the detail');
+  assert.deepEqual(phaseRows(), [{ name: '实现改造', count: '2/4', status: 'failed' }], 'a failed member fails its phase whatever else it holds');
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '1 个阶段 · 2 个子智能体工作中');
+  // The stylesheet shows Stop only while its chip is hovered (or the button is focused), where it
+  // takes the tail over from the arrow; the cross of a settled chip never meets a Stop.
+  const { css } = splitSection(sectionSource());
+  assert.match(css, /@media \(hover:hover\)\{\.dwf-rc-stop\{opacity:0;pointer-events:none\}\.dwf-rc-chip-wrap:hover \.dwf-rc-stop,\.dwf-rc-stop:focus-visible\{opacity:1;pointer-events:auto\}/);
+  assert.match(css, /\.dwf-rc-chip-wrap\[data-stoppable\]:hover \.dwf-rc-chip-go\{opacity:0\}/);
+  assert.match(css, /@media \(hover:hover\)\{\.dwf-rc-chip-wrap:hover\{border-color:var\(--dsw-alias-border-l2\);background:var\(--dsw-alias-interactive-bg-hover\)\}\}/, 'a hovered chip changes its ground');
+  assert.match(css, /\.dwf-rc-chip-wrap:hover \.dwf-rc-chip-go\{opacity:1\}/, 'and shows the arrow');
+});
+
+it('a phase with more than six chips keeps five in view (running first, then failed) and folds the rest into "还有 N 个"; one click unfolds it in place', async () => {
+  assert.deepEqual([mod().CARD_PINNED, mod().CARD_FOLD_FROM, mod().CARD_STEP], [5, 7, 192], 'five pinned, folding from the seventh chip, columns 168 wide and 24 apart');
+  const crowd = { ...NODE, data: { name: 'crowd', status: 'running', phases: [
+    { key: 'value:4:收集改动', phase: '收集改动', members: [member(1, '改动收集', 'child-1')] },
+    { key: 'value:4:实现改造', phase: '实现改造', members: [
+      member(2, '完成A', 'crowd-2'), member(3, '完成B', 'crowd-3'), member(4, '完成C', 'crowd-4'), member(5, '失败D', 'crowd-5', 'failed'),
+      member(6, '运行E', 'crowd-6', 'running'), member(7, '运行F', 'crowd-7', 'running'), member(8, '完成G', 'crowd-8'), member(9, '完成H', 'crowd-9'), member(10, '完成I', 'crowd-10'),
+    ] },
+  ] } };
+  await open({ routes: { timeline: () => NOT_FOUND } });
+  await env.setProps({ node: crowd });
+  const [first, second] = env.qa('.dwf-rc-col');
+  assert.deepEqual(env.qa('.dwf-rc-chip-name', first).map((name) => name.textContent), ['改动收集'], 'a phase under the limit shows all its chips');
+  absent(env.q('.dwf-rc-more', first));
+  assert.deepEqual(env.qa('.dwf-rc-chip-name', second).map((name) => name.textContent), ['运行E', '运行F', '失败D', '完成A', '完成B'], 'five pinned: running first, then failed, the rest in start order');
+  const more = env.q('.dwf-rc-more', second);
+  assert.equal(env.text(more), '还有 4 个');
+  assert.deepEqual(env.qa('.dwf-rc-more-faces .dwf-rc-avatar', more).map((face) => face.getAttribute('data-tone')), ['8', '7', '3'], 'three stacked faces of the folded chips, the first of them on top');
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 个阶段 · 2 个子智能体工作中');
+  // One click unfolds the whole phase in place, in start order, and it stays that way.
+  await env.click(more);
+  absent(env.q('.dwf-rc-more'));
+  assert.deepEqual(env.qa('.dwf-rc-chip-name', second).map((name) => name.textContent), ['完成A', '完成B', '完成C', '失败D', '运行E', '运行F', '完成G', '完成H', '完成I']);
+  await env.setProps({ node: { ...crowd, data: { ...crowd.data } } });
+  assert.equal(env.qa('.dwf-rc-chip-name', second).length, 9, 'still unfolded after a re-render');
+  // A chip that was folded away opens its detail like any other.
+  await env.click(chipOf('完成I'));
+  assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '完成I 的详情');
+  // English counts too ("4 more"). Six chips still make a whole column: the seventh is what folds
+  // two away. A remount starts folded.
+  env.setLang('en');
+  await env.unmount();
+  await env.mount({ node: crowd, sessionId: 'session-crowd' });
+  assert.equal(env.text(env.q('.dwf-rc-more')), '4 more');
+  const lineUp = (count, tag) => ({ ...crowd, key: 'workflow-run|run-' + tag, id: 'run-' + tag, data: { ...crowd.data, phases: [
+    { key: 'value:4:实现改造', phase: '实现改造', members: Array.from({ length: count }, (_, index) => member(index + 1, '成员' + (index + 1), tag + '-' + index, index === count - 1 ? 'running' : 'completed')) },
+  ] } });
+  await env.unmount();
+  await env.mount({ node: lineUp(6, 'six'), sessionId: 'session-six' });
+  absent(env.q('.dwf-rc-more'), 'six chips are all shown');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 6);
+  await env.unmount();
+  await env.mount({ node: lineUp(7, 'seven'), sessionId: 'session-seven' });
+  assert.equal(env.text(env.q('.dwf-rc-more')), '2 more');
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 5, 'five pinned');
+  env.setLang('zh');
+  assert.equal(env.text(env.q('.dwf-rc-more')), '还有 2 个');
+});
+
+it('the header counts distinct subagents (the same one in two phases is one) and says how many are working while some run', async () => {
+  const twice = { ...NODE, id: 'run-twice', key: 'workflow-run|run-twice', data: { name: 'twice', status: 'running', phases: [
+    { key: 'value:4:收集改动', phase: '收集改动', members: [member(1, '收集员', 'child-1'), member(2, '审校', 'child-2', 'running')] },
+    { key: 'value:4:归纳主题', phase: '归纳主题', members: [member(3, '撰稿', 'child-3'), member(4, '审校', 'child-2', 'running')] },
+  ] } };
+  await open({ routes: { timeline: () => NOT_FOUND } });
+  await env.setProps({ node: twice });
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 个阶段 · 1 个子智能体工作中', '审校 runs in two phases, and is one subagent at work');
+  assert.deepEqual(columnChips(), [['收集员', '审校'], ['撰稿', '审校']]);
+  assert.deepEqual(env.qa('.dwf-rc-chip-wrap .dwf-rc-avatar').map((face) => face.getAttribute('data-tone')), ['0', '1', '2', '1'], 'the same subagent wears the same colour in both columns');
+  // Nobody at work: the distinct total.
+  const settled = { ...twice, data: { ...twice.data, status: 'completed', phases: twice.data.phases.map((phase) => ({ ...phase, members: phase.members.map((item) => ({ ...item, status: 'completed' })) })) } };
+  await env.setProps({ node: settled });
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 个阶段 · 3 个子智能体');
+  // The English plural follows the number at work.
+  env.setLang('en');
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 phases · 3 subagents');
+  const atWork = (running) => ({ ...twice, data: { ...twice.data, phases: [
+    { key: 'value:4:收集改动', phase: '收集改动', members: [member(1, '收集员', 'child-1')] },
+    { key: 'value:4:归纳主题', phase: '归纳主题', members: running.map((seq, index) => member(seq, '跑' + index, 'child-' + seq, 'running')) },
+  ] } });
+  await env.setProps({ node: atWork([2]) });
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 phases · 1 subagent working');
+  await env.setProps({ node: atWork([2, 3]) });
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '2 phases · 2 subagents working');
 });
 
 it('a chip opens a detail: phase, status, start and duration from the timeline, and Open session', async () => withNow(T0 + 130000, async () => {
   await open({ sessions: { projectionsBySession: { 'child-3': { values: { subagent: { mode: 'continuable' } } } } } });
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   const panel = env.q('.dwf-rc-panel');
   assert.equal(panel.getAttribute('aria-label'), '撰稿 的详情');
   assert.deepEqual(facts(panel), { 所属阶段: '撰写初稿', 状态: '运行中', 开始时间: stampOf(at(96)), 耗时: '已运行 0:34' });
+  // The chip of the open detail is the selected one, and the detail shows the same face.
+  assert.equal(chipOf('撰稿').getAttribute('aria-pressed'), 'true');
+  assert.equal(chipOf('撰稿').closest('.dwf-rc-chip-wrap').hasAttribute('data-selected'), true);
+  assert.equal(panel.querySelector('.dwf-rc-avatar').getAttribute('data-tone'), chipOf('撰稿').querySelector('.dwf-rc-avatar').getAttribute('data-tone'));
   await env.click(env.button('打开会话', panel));
   assert.deepEqual(env.openCalls, [{ parentSessionId: 'session-parent', childSessionId: 'child-3', mode: 'continuable' }], 'the official address: parent, child, and the subagent mode');
   absent(env.q('.dwf-rc-alert'));
   // A finished member shows how long it took; the address falls back to the unknown mode.
-  await env.click(env.qa('.dwf-rc-chip')[1]);
+  await env.click(chipOf('改动收集'));
   assert.deepEqual(facts(env.q('.dwf-rc-panel')), { 所属阶段: '收集改动', 状态: '已完成', 开始时间: stampOf(at(1)), 耗时: '0:37' });
   await env.click(env.button('打开会话', env.q('.dwf-rc-panel')));
   assert.equal(env.openCalls[1].mode, 'unknown');
   // Clicking the chip again closes the detail.
-  await env.click(env.qa('.dwf-rc-chip')[1]);
+  await env.click(chipOf('改动收集'));
   absent(env.q('.dwf-rc-panel'));
 }));
 
 it('Open session is offered with a child id, shown as the id without the service, and its failure is said', async () => {
   await open({ uiWorkspace: 'throw' });
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   await env.click(env.button('打开会话', env.q('.dwf-rc-panel')));
   assert.equal(env.openCalls.length, 1, 'the service was asked');
   assert.equal(env.text(env.q('.dwf-rc-alert')), '打不开会话：uiWorkspace rejected the address');
   await env.dispose();
   env = undefined;
   await open({ uiWorkspace: 'missing' });
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   absent(env.button('打开会话', env.q('.dwf-rc-panel')), 'no link without the service');
   assert.equal(env.text(env.q('.dwf-rc-panel .dwf-rc-note')), '会话 child-3');
   // The service arriving later turns the id into the link (on the card's next render, here the poll).
@@ -840,7 +1086,7 @@ it('Stop asks the Harness once, retries a failed stop once, and explains a stop 
 it('without the remote service there is no Stop; it appears when the service does', async () => {
   await open({ remote: 'missing' });
   assert.equal(env.qa('.dwf-rc-stop').length, 0);
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   absent(env.button('停止', env.q('.dwf-rc-panel')));
   env.setService('remote', { subagents: { interruptByUser: async () => ({ accepted: true }) } });
   await env.flush();
@@ -864,7 +1110,7 @@ it('the script chip shows the run log, the run times, and the saved workflow sou
   const script = "// release-notes\nphase('收集改动');\nlog('done');";
   await open({ routes: { timeline: () => ({ json: TIMELINE }), get: (call) => (call.query.get('name') === 'release-notes' ? { json: { name: 'release-notes', scope: 'project', path: 'x', description: '', args: {}, updatedAt: at(0), valid: true, warnings: [], shadowed: false, script } } : { status: 404, json: { error: { code: 'not_found', message: 'no such workflow' } } }) } });
   assert.equal(env.calls.length, 1, 'the script is not read before the panel opens');
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   const panel = env.q('.dwf-rc-panel');
   assert.equal(panel.getAttribute('aria-label'), '脚本日志');
   assert.deepEqual(facts(panel), { 开始时间: stampOf(at(0)), 耗时: '已运行 2:10' });
@@ -888,7 +1134,7 @@ it('the saved workflow is read for the Session folder: the owner prop cwd, else 
   const get = (call) => (call.query.get('name') === 'release-notes' ? { json: { script } } : NOT_FOUND);
   const routes = { timeline: () => ({ json: TIMELINE }), get };
   await open({ routes }, { cwd: undefined, sessionId: 'session-shop' });
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   await env.flush();
   assert.equal(env.calls.filter((call) => call.route === '/api/dsh-workflows/get').length, 0, 'nothing is read while no folder is known');
   assert.equal(env.qa('.dwf-rc-log li').length, 2, 'the log still shows');
@@ -904,7 +1150,7 @@ it('the saved workflow is read for the Session folder: the owner prop cwd, else 
 
   // The owner prop is used as is when the Chat flow passes it.
   await open({ routes }, { cwd: 'D:/Work_Project/demo', sessionId: 'session-shop' });
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   await env.waitFor(() => env.text(env.q('.dwf-rc-source-head')) !== null);
   read = env.calls.filter((call) => call.route === '/api/dsh-workflows/get').pop();
   assert.equal(read.query.get('cwd'), 'D:/Work_Project/demo');
@@ -918,7 +1164,7 @@ it('an empty log, a missing saved workflow, a failed timeline and a failed scrip
       get: () => ({ status: 404, json: { error: { code: 'not_found', message: 'no such workflow' } } }),
     },
   });
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   assert.equal(env.text(env.q('.dwf-rc-panel .dwf-rc-note')), '脚本还没有输出。');
   absent(env.q('.dwf-rc-source-head'), 'nothing about a source the Host does not have');
   timeline = TIMELINE;
@@ -927,7 +1173,7 @@ it('an empty log, a missing saved workflow, a failed timeline and a failed scrip
   env = undefined;
 
   await open({ routes: { timeline: () => ({ status: 503, json: { error: { code: 'unavailable', message: 'timeline store is rebuilding' } } }) } });
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   assert.equal(env.text(env.q('.dwf-rc-error')), '时间线加载失败：timeline store is rebuilding重试');
   await env.setRoute('timeline', () => ({ json: TIMELINE }));
   await env.click(env.button('重试', env.q('.dwf-rc-error')));
@@ -937,17 +1183,18 @@ it('an empty log, a missing saved workflow, a failed timeline and a failed scrip
   env = undefined;
 
   await open({ routes: { timeline: () => ({ json: TIMELINE }), get: () => ({ status: 500, json: { error: { code: 'internal', message: 'EACCES: permission denied' } } }) } });
-  await env.click(env.q('.dwf-rc-chip'));
+  await env.click(scriptChip());
   assert.equal(env.text(env.q('.dwf-rc-error')), '脚本原文加载失败：EACCES: permission denied重试');
 });
 
-it('a run with no subagent yet shows the empty track, and a node without data draws nothing', async () => {
+it('a run with no subagent yet says so and counts nothing, and a node without data draws nothing', async () => {
   const fresh = { ...NODE, data: { name: 'fresh', status: 'running', phases: [] } };
   await open({ routes: { timeline: () => ({ json: { runId: RUN_ID, name: 'fresh', status: 'running', startedAt: at(0), phases: [], agents: [], log: [] } }) } });
   await env.setProps({ node: fresh });
-  assert.equal(env.text(env.q('.dwf-rc-counts')), '0 个阶段 · 0 个子代理');
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '0 个阶段 · 0 个子智能体', 'nobody at work: the total, and no "working"');
   assert.equal(env.text(env.q('.dwf-rc-empty')), '还没有子智能体启动。');
-  assert.deepEqual(chips(), ['脚本']);
+  assert.equal(env.qa('.dwf-rc-chip-wrap').length, 0, 'no chip, not even the Script one: that is in the header');
+  assert.equal(env.text(scriptChip()), '脚本');
   await env.setProps({ node: { ...NODE, data: null } });
   absent(env.q('.dwf-rc'));
   await env.setProps({ node: null });
@@ -955,23 +1202,81 @@ it('a run with no subagent yet shows the empty track, and a node without data dr
   assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 });
 
-it('a run with many phases or long names keeps every phase and truncates by CSS, never by data', async () => {
+it('a run with many phases or long names keeps every phase in its own column and truncates by CSS, never by data', async () => {
   const phases = Array.from({ length: 9 }, (_, index) => ({ key: 'value:' + index, phase: '第' + (index + 1) + '阶段：一个很长很长很长的阶段名字', members: [member(index + 1, '子智能体' + (index + 1), 'child-' + (index + 1), index === 8 ? 'running' : 'completed')] }));
   await open({ routes: { timeline: () => NOT_FOUND } });
   await env.setProps({ node: { ...NODE, data: { name: 'big', status: 'running', phases } } });
-  assert.equal(env.text(env.q('.dwf-rc-counts')), '9 个阶段 · 9 个子代理');
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '9 个阶段 · 1 个子智能体工作中');
   assert.equal(phaseRows().length, 9);
   assert.equal(phaseRows()[8].name, '第9阶段：一个很长很长很长的阶段名字');
-  assert.equal(chips().length, 10);
+  assert.deepEqual(columnChips(), phases.map((_, index) => ['子智能体' + (index + 1)]), 'one column per phase, each with its own chip under it');
+  // Eight lines: deep, and the one into the running node flows.
+  assert.deepEqual(env.qa('.dwf-rc-link').map((link) => [link.hasAttribute('data-deep'), link.hasAttribute('data-flow')]), Array.from({ length: 8 }, (_, index) => [true, index === 7]));
+});
+
+it('the arrow keys scroll the track by one column, the column that runs is brought into view when it changes, and the sides that overflow fade', async () => {
+  // Nine columns of 192 (168 wide, 24 apart) in a view 600 wide.
+  const phases = (running) => Array.from({ length: 9 }, (_, index) => ({ key: 'value:' + index, phase: '第' + (index + 1) + '阶段', members: index <= running ? [member(index + 1, '子智能体' + (index + 1), 'child-' + (index + 1), index === running ? 'running' : 'completed')] : [] }));
+  await open({ routes: { timeline: () => NOT_FOUND } });
+  await env.setProps({ node: { ...NODE, data: { name: 'wide', status: 'running', phases: phases(-1) } } });
+  const track = env.q('.dwf-rc-track');
+  const calls = [];
+  const view = { scroll: 0 };
+  Object.defineProperty(track, 'scrollLeft', { get: () => view.scroll, set: (value) => { view.scroll = value; }, configurable: true });
+  Object.defineProperty(track, 'clientWidth', { get: () => 600, configurable: true });
+  Object.defineProperty(track, 'scrollWidth', { get: () => 9 * 192, configurable: true });
+  track.getBoundingClientRect = () => ({ left: 100, width: 600 });
+  env.qa('.dwf-rc-col').forEach((column, index) => {
+    column.getBoundingClientRect = () => ({ left: 100 + index * 192 - view.scroll, width: 168 });
+    column.scrollIntoView = () => calls.push(['intoView']);
+  });
+  track.scrollBy = (options) => calls.push(['by', options.left, options.behavior]);
+  track.scrollTo = (options) => { calls.push(['to', options.left, options.behavior]); view.scroll = options.left; };
+  const key = async (k) => {
+    const event = new globalThis.window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    await harness.act(async () => { track.dispatchEvent(event); });
+    await env.flush();
+    return event.defaultPrevented;
+  };
+  // Left and right move by one column and never move the page; other keys are not the track's.
+  assert.equal(await key('ArrowRight'), true);
+  assert.equal(await key('ArrowLeft'), true);
+  assert.equal(await key('ArrowDown'), false);
+  assert.equal(await key('a'), false);
+  assert.deepEqual(calls, [['by', 192, 'smooth'], ['by', -192, 'smooth']], 'one column each: 168 wide, 24 apart');
+  // The sides that overflow fade: the right one at the start, both in the middle, the left one at the end.
+  const scroll = async (to) => {
+    view.scroll = to;
+    await harness.act(async () => { track.dispatchEvent(new globalThis.window.Event('scroll')); });
+    await env.flush();
+  };
+  await scroll(0);
+  assert.equal(track.getAttribute('data-fade'), 'right');
+  await scroll(336);
+  assert.equal(track.getAttribute('data-fade'), 'left right');
+  await scroll(9 * 192 - 600);
+  assert.equal(track.getAttribute('data-fade'), 'left');
+  // The column that runs is scrolled into view whenever that changes, and only the track moves.
+  await scroll(0);
+  await env.setProps({ node: { ...NODE, data: { name: 'wide', status: 'running', phases: phases(4) } } });
+  assert.deepEqual(calls.slice(2), [['to', 336, 'smooth']], 'the fifth column (at 768..936 of the track) to the right edge of the view');
+  await env.setProps({ node: { ...NODE, data: { name: 'wide', status: 'running', phases: phases(0) } } });
+  assert.deepEqual(calls.slice(3), [['to', 0, 'smooth']], 'back to the first column when that is the one that runs');
+  // The same running column, re-rendered, is left alone.
+  await env.setProps({ node: { ...NODE, data: { name: 'wide', status: 'running', phases: phases(0).map((phase) => ({ ...phase })) } } });
+  assert.equal(calls.length, 4);
+  assert.equal(env.consoleMessages.length, 0, env.consoleMessages.join('\n'));
 });
 
 it('switching the UI language re-renders the card in English', async () => {
   await open({});
-  await env.click(env.qa('.dwf-rc-chip')[3]);
+  await env.click(chipOf('撰稿'));
   env.setLang('en');
   assert.equal(env.text(env.q('.dwf-rc-status')), 'Running');
-  assert.equal(env.text(env.q('.dwf-rc-counts')), '3 phases · 3 subagents');
-  assert.deepEqual(chips(), ['Script', '改动收集', '主题归纳', '撰稿']);
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '3 phases · 1 subagent working');
+  assert.deepEqual(chips(), ['改动收集', '主题归纳', '撰稿']);
+  assert.equal(env.text(scriptChip()), 'Script');
+  assert.equal(env.q('.dwf-rc-track').getAttribute('aria-label'), 'Workflow phases: press the left and right arrow keys to scroll');
   assert.equal(env.q('.dwf-rc-stop').getAttribute('aria-label'), 'Stop 撰稿');
   assert.equal(env.q('.dwf-rc-toggle').getAttribute('aria-label'), 'Collapse the workflow run');
   const english = facts(env.q('.dwf-rc-panel'));
@@ -986,8 +1291,9 @@ it('an untitled member and an unassigned phase get plain words', async () => {
   await open({ routes: { timeline: () => NOT_FOUND } });
   await env.setProps({ node: { ...NODE, data: { name: 'loose', status: 'running', phases: [{ key: 'missing', phase: null, members: [{ seq: 1, label: '', childId: 'child-9', status: 'running' }] }] } } });
   assert.deepEqual(phaseRows().map((row) => row.name), ['未分阶段']);
-  assert.deepEqual(chips(), ['脚本', '未命名子智能体']);
-  await env.click(env.qa('.dwf-rc-chip')[1]);
+  assert.deepEqual(chips(), ['未命名子智能体']);
+  assert.equal(env.text(env.q('.dwf-rc-counts')), '1 个阶段 · 1 个子智能体工作中');
+  await env.click(chipOf('未命名子智能体'));
   assert.equal(env.q('.dwf-rc-panel').getAttribute('aria-label'), '未命名子智能体 的详情');
   assert.equal(facts(env.q('.dwf-rc-panel')).所属阶段, '未分阶段');
 });

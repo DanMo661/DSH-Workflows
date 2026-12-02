@@ -30,10 +30,12 @@ const WIDE = { width: 820, height: 520 };
 const TALL = { width: 820, height: 760 };
 const NARROW = { width: 440, height: 620 };
 // `scenario` is what card-shots-page.js stages; the names continue the page's shot list.
+// running = a run in flight (two chips under the running phase); crowded = nine chips in one
+// column, five pinned and "还有 4 个"; folded = the same running card, folded to its track.
 const SHOT_LIST = [
   { name: '23-card-running-light', scenario: 'running', viewport: TALL },
   { name: '24-card-running-detail-light', scenario: 'running-detail', viewport: TALL },
-  { name: '25-card-running-filter-light', scenario: 'running-filter', viewport: WIDE },
+  { name: '25-card-crowded-light', scenario: 'crowded', viewport: { width: 820, height: 640 } },
   { name: '26-card-stop-failed-light', scenario: 'stop-failed', viewport: TALL },
   { name: '27-card-completed-light', scenario: 'completed', viewport: { width: 820, height: 900 } },
   { name: '28-card-failed-light', scenario: 'failed', viewport: TALL },
@@ -47,6 +49,12 @@ const SHOT_LIST = [
   { name: '36-card-narrow-light', scenario: 'timeline', viewport: NARROW },
   { name: '37-card-narrow-dark', scenario: 'timeline', theme: 'dark', viewport: NARROW },
   { name: '38-card-many-phases-light', scenario: 'many', viewport: { width: 620, height: 420 } },
+  { name: '39-card-crowded-open-light', scenario: 'crowded-open', viewport: { width: 820, height: 860 } },
+  { name: '40-card-folded-light', scenario: 'folded', viewport: { width: 820, height: 420 } },
+  { name: '41-card-crowded-dark', scenario: 'crowded', theme: 'dark', viewport: { width: 820, height: 640 } },
+  // `hover` is a page expression for the element the mouse rests on when the picture is taken.
+  { name: '42-card-hover-light', scenario: 'running', viewport: TALL, hover: "document.querySelectorAll('.dwf-rc-chip-wrap')[0]" },
+  { name: '43-card-hover-stop-light', scenario: 'running', viewport: TALL, hover: "document.querySelector('.dwf-rc-chip-wrap[data-stoppable]')" },
 ];
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -152,6 +160,14 @@ async function launch() {
       await page('Page.removeScriptToEvaluateOnNewDocument', { identifier: injected.identifier });
       if (list.length) throw new Error(shot.name + ': page errors: ' + list.join(' | ') + ' page: ' + facts.result.value);
       await sleep(300);
+      if (shot.hover) {
+        // Headless Chrome honours (hover: hover); a real mouse move puts the chip in its hovered state.
+        const spot = await page('Runtime.evaluate', { expression: '(() => { const el = ' + shot.hover + '; if (!el) return "null"; const r = el.getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()', returnByValue: true });
+        if (!spot.result.value || spot.result.value === 'null') throw new Error(shot.name + ': nothing to hover at ' + shot.hover);
+        const { x, y } = JSON.parse(spot.result.value);
+        await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+        await sleep(450);
+      }
       const { data } = await page('Page.captureScreenshot', { format: 'png' });
       const file = path.join(SHOTS, shot.name + '.png');
       const png = Buffer.from(data, 'base64');
